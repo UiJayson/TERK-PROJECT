@@ -1,4 +1,4 @@
-import postgres from "postgres";
+﻿import postgres from "postgres";
 import type { AgentId } from "./agents-catalog.ts";
 import { getConfig } from "./config.ts";
 import { wrapClient } from "./db-client.ts";
@@ -17,8 +17,10 @@ import type { RuntimeChannel, RuntimeConversation, RuntimeLead, RuntimeMessage }
 /**
  * Database layer audit (Milestone 12):
  * - Uses `postgres` (postgres.js) with DATABASE_URL — direct Postgres, NOT @supabase/supabase-js.
- * - Server-side connection uses the Supabase Postgres role (bypasses RLS); tenant isolation is
- *   enforced in application code via workspace_id filters + set_config('app.workspace_id', …).
+ * - Server-side connection uses the Supabase Postgres owner role, which bypasses RLS. Tenant
+ *   isolation is enforced entirely in application code via explicit workspace_id filters on every
+ *   query. The RLS policies keyed on current_setting('app.workspace_id') are therefore inert under
+ *   this role, so we do not issue set_config for them (it was a per-query round trip with no effect).
  * - No filesystem fallback — web/data/ is never read or written.
  * - Connection retry (3×, 1s/2s/4s), query logging, and mapped errors live in db-client/db-errors.
  */
@@ -87,10 +89,9 @@ export async function withWorkspaceContext<T>(
   return timedOperation(
     { category: "db", operation: "workspace_context", workspaceId },
     async () => {
-      const db = await ensureDbConnection();
+      await ensureDbConnection();
       activeWorkspaceContext = workspaceId;
       try {
-        await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
         return await fn();
       } finally {
         activeWorkspaceContext = null;
@@ -475,7 +476,6 @@ export async function getConversationById(
   conversationId: string,
 ): Promise<RuntimeConversation | null> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT * FROM conversations
     WHERE id = ${conversationId} AND workspace_id = ${workspaceId}
@@ -1163,9 +1163,6 @@ export async function logWhatsAppWebhookEvent(input: {
   errorMessage?: string;
 }): Promise<void> {
   const db = getSql();
-  if (input.workspaceId) {
-    await db`SELECT set_config('app.workspace_id', ${input.workspaceId}, true)`;
-  }
   await db`
     INSERT INTO whatsapp_webhook_logs (
       id, workspace_id, phone_number_id, message_id,
@@ -1199,7 +1196,6 @@ export interface WhatsAppWebhookLogRow {
 
 export async function getLastWhatsAppWebhookAt(workspaceId: string): Promise<string | null> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT created_at
     FROM whatsapp_webhook_logs
@@ -1242,7 +1238,6 @@ export async function listWhatsAppWebhookLogs(
   limit = 50,
 ): Promise<WhatsAppWebhookLogRow[]> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT id, workspace_id, phone_number_id, message_id,
            event_type, direction, status, payload, error_message, created_at
@@ -1270,7 +1265,6 @@ export async function getConversationStatus(
   conversationId: string,
 ): Promise<string> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT status FROM conversations
     WHERE id = ${conversationId} AND workspace_id = ${workspaceId}
@@ -1285,7 +1279,6 @@ export async function setConversationStatus(
   status: "open" | "escalated" | "resolved",
 ): Promise<void> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   await db`
     UPDATE conversations
     SET status = ${status}, updated_at = ${new Date().toISOString()}
@@ -1314,7 +1307,6 @@ export async function saveAdminNotification(input: {
   payload: Record<string, unknown>;
 }): Promise<void> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${input.workspaceId}, true)`;
   await db`
     INSERT INTO admin_notifications (id, workspace_id, type, channel, status, payload)
     VALUES (
@@ -1335,7 +1327,6 @@ export async function updateCustomerLeadData(
   leadScore: number,
 ): Promise<void> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const now = new Date().toISOString();
   await db`
     UPDATE customer_profiles
@@ -1356,7 +1347,6 @@ export async function updateLeadStatus(
   status: RuntimeLead["status"],
 ): Promise<void> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   await db`
     UPDATE leads
     SET status = ${status}, updated_at = ${new Date().toISOString()}
@@ -1366,7 +1356,6 @@ export async function updateLeadStatus(
 
 export async function countAvailabilitySlots(workspaceId: string): Promise<number> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT COUNT(*)::int AS total FROM availability_slots WHERE workspace_id = ${workspaceId}
   `;
@@ -1385,7 +1374,6 @@ export async function insertAvailabilitySlots(
   }>,
 ): Promise<void> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const now = new Date().toISOString();
 
   for (const slot of slots) {
@@ -1429,8 +1417,6 @@ export async function listAvailableSlots(
   date?: string,
 ): Promise<ReturnType<typeof mapAvailabilityRow>[]> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
-
   const rows = date
     ? await db`
         SELECT * FROM availability_slots
@@ -1458,7 +1444,6 @@ export async function findAvailabilitySlot(
   startTime: string,
 ): Promise<ReturnType<typeof mapAvailabilityRow> | null> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT * FROM availability_slots
     WHERE workspace_id = ${workspaceId}
@@ -1480,7 +1465,6 @@ export async function bookAvailabilitySlot(input: {
   notes?: string;
 }): Promise<ReturnType<typeof mapAvailabilityRow> | null> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${input.workspaceId}, true)`;
   const now = new Date().toISOString();
 
   const rows = await db`
@@ -1507,7 +1491,6 @@ export async function cancelAvailabilitySlot(
   slotId: string,
 ): Promise<ReturnType<typeof mapAvailabilityRow> | null> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const now = new Date().toISOString();
 
   const rows = await db`
@@ -1564,7 +1547,6 @@ export async function logAIUsage(input: {
   estimatedCostUsd: number;
 }): Promise<void> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${input.workspaceId}, true)`;
   await db`
     INSERT INTO ai_usage_logs (
       id, workspace_id, provider, model, operation,
@@ -1596,8 +1578,6 @@ export async function getAIUsageSummary(workspaceId: string): Promise<{
   }>;
 }> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
-
   const rows = await db`
     SELECT
       provider,
@@ -1654,7 +1634,6 @@ export async function createDashboardNotification(input: {
   metadata?: Record<string, unknown>;
 }): Promise<void> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${input.workspaceId}, true)`;
   await db`
     INSERT INTO notifications (id, workspace_id, type, title, message, link, metadata)
     VALUES (
@@ -1674,7 +1653,6 @@ export async function listDashboardNotifications(
   limit = 20,
 ): Promise<DashboardNotification[]> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT id, workspace_id, type, title, message, is_read, link, metadata, created_at
     FROM notifications
@@ -1698,7 +1676,6 @@ export async function listDashboardNotifications(
 
 export async function countUnreadDashboardNotifications(workspaceId: string): Promise<number> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT COUNT(*)::int AS count
     FROM notifications
@@ -1712,7 +1689,6 @@ export async function markDashboardNotificationRead(
   notificationId: string,
 ): Promise<boolean> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     UPDATE notifications
     SET is_read = true
@@ -1724,7 +1700,6 @@ export async function markDashboardNotificationRead(
 
 export async function markAllDashboardNotificationsRead(workspaceId: string): Promise<number> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     UPDATE notifications
     SET is_read = true
@@ -2522,7 +2497,6 @@ export async function saveMarketingInsight(
   insight: Omit<MarketingInsightRecord, "workspaceId" | "createdAt"> & { createdAt?: string },
 ): Promise<MarketingInsightRecord> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const now = insight.createdAt ?? new Date().toISOString();
 
   await db`
@@ -2551,7 +2525,6 @@ export async function listMarketingInsights(
   limit = 20,
 ): Promise<MarketingInsightRecord[]> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT * FROM marketing_insights
     WHERE workspace_id = ${workspaceId}
@@ -2569,7 +2542,6 @@ export async function saveMarketingCampaign(
   },
 ): Promise<MarketingCampaignRecord> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const now = campaign.updatedAt ?? new Date().toISOString();
   const createdAt = campaign.createdAt ?? now;
 
@@ -2615,7 +2587,6 @@ export async function listMarketingCampaigns(
   limit = 50,
 ): Promise<MarketingCampaignRecord[]> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT * FROM marketing_campaigns
     WHERE workspace_id = ${workspaceId}
@@ -2632,8 +2603,6 @@ export async function getMarketingStats(workspaceId: string): Promise<{
   competitorInsights: number;
 }> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
-
   const [campaignRows, insightRows, leadRows] = await Promise.all([
     db`
       SELECT
@@ -2676,7 +2645,6 @@ export async function countHandoffsInSession(
   sessionId: string,
 ): Promise<number> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT COUNT(*)::int AS total
     FROM conversation_memory
@@ -2739,7 +2707,6 @@ export async function saveCompetitorData(
   record: Omit<CompetitorDataRecord, "workspaceId" | "createdAt"> & { createdAt?: string },
 ): Promise<CompetitorDataRecord> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const now = record.createdAt ?? new Date().toISOString();
 
   await db`
@@ -2763,7 +2730,6 @@ export async function listCompetitorData(
   limit = 50,
 ): Promise<CompetitorDataRecord[]> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT * FROM competitor_data
     WHERE workspace_id = ${workspaceId}
@@ -2779,7 +2745,6 @@ export async function getLatestCompetitorSnapshots(
   limit = 2,
 ): Promise<CompetitorDataRecord[]> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT * FROM competitor_data
     WHERE workspace_id = ${workspaceId} AND source_url = ${sourceUrl}
@@ -2794,7 +2759,6 @@ export async function saveBusinessInsight(
   insight: Omit<BusinessInsightRecord, "workspaceId" | "createdAt"> & { createdAt?: string },
 ): Promise<BusinessInsightRecord> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const now = insight.createdAt ?? new Date().toISOString();
 
   await db`
@@ -2819,7 +2783,6 @@ export async function listBusinessInsights(
   limit = 20,
 ): Promise<BusinessInsightRecord[]> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = type
     ? await db`
         SELECT * FROM business_insights
@@ -2847,8 +2810,6 @@ export async function getBIMetrics(workspaceId: string): Promise<{
   complaintMessages: number;
 }> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
-
   const [convRows, leadRows, slotRows, msgRows] = await Promise.all([
     db`
       SELECT
@@ -2903,7 +2864,6 @@ export async function getTopCustomerTopics(
   limit = 20,
 ): Promise<Array<{ topic: string; count: number }>> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT LOWER(TRIM(m.content)) AS topic, COUNT(*)::int AS count
     FROM messages m
@@ -3009,7 +2969,6 @@ export async function saveWorkflow(
   },
 ): Promise<WorkflowRecord> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const now = workflow.updatedAt ?? new Date().toISOString();
   const createdAt = workflow.createdAt ?? now;
 
@@ -3040,7 +2999,6 @@ export async function saveWorkflow(
 
 export async function listWorkflows(workspaceId: string): Promise<WorkflowRecord[]> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT * FROM workflows
     WHERE workspace_id = ${workspaceId}
@@ -3054,7 +3012,6 @@ export async function getWorkflow(
   workflowId: string,
 ): Promise<WorkflowRecord | null> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT * FROM workflows
     WHERE workspace_id = ${workspaceId} AND id = ${workflowId}
@@ -3068,7 +3025,6 @@ export async function listWorkflowsByTrigger(
   trigger: WorkflowTriggerType,
 ): Promise<WorkflowRecord[]> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT * FROM workflows
     WHERE workspace_id = ${workspaceId}
@@ -3084,7 +3040,6 @@ export async function saveWorkflowExecution(
   execution: Omit<WorkflowExecutionRecord, "workspaceId" | "createdAt"> & { createdAt?: string },
 ): Promise<WorkflowExecutionRecord> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const now = execution.createdAt ?? new Date().toISOString();
 
   await db`
@@ -3124,7 +3079,6 @@ export async function getWorkflowExecution(
   executionId: string,
 ): Promise<WorkflowExecutionRecord | null> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT * FROM workflow_executions
     WHERE workspace_id = ${workspaceId} AND id = ${executionId}
@@ -3139,7 +3093,6 @@ export async function listWorkflowExecutions(
   limit = 50,
 ): Promise<WorkflowExecutionRecord[]> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = workflowId
     ? await db`
         SELECT * FROM workflow_executions
@@ -3178,7 +3131,6 @@ export async function getWorkflowStats(workspaceId: string): Promise<{
   successRate: number;
 }> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const [workflowRows, execRows] = await Promise.all([
     db`
       SELECT COUNT(*)::int AS active
@@ -3280,7 +3232,6 @@ export async function saveEvent(
   },
 ): Promise<EventRecord> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const now = event.createdAt ?? new Date().toISOString();
 
   await db`
@@ -3322,7 +3273,6 @@ export async function updateEventStatus(
   },
 ): Promise<void> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   await db`
     UPDATE events
     SET
@@ -3350,7 +3300,6 @@ export async function listEvents(
   limit = 50,
 ): Promise<EventRecord[]> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT * FROM events
     WHERE workspace_id = ${workspaceId}
@@ -3365,7 +3314,6 @@ export async function saveDeadLetterEvent(
   record: Omit<DeadLetterRecord, "workspaceId" | "createdAt"> & { createdAt?: string },
 ): Promise<DeadLetterRecord> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const now = record.createdAt ?? new Date().toISOString();
 
   await db`
@@ -3390,7 +3338,6 @@ export async function listDeadLetterEvents(
   limit = 20,
 ): Promise<DeadLetterRecord[]> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   const rows = await db`
     SELECT * FROM dead_letter_queue
     WHERE workspace_id = ${workspaceId}

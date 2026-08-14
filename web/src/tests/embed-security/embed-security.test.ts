@@ -72,42 +72,42 @@ function testMessageClamp(): void {
   assert(MAX_MESSAGE_LENGTH === 4000, "client cap mirrors server cap in chat.ts");
 }
 
-function testPerIpRateLimit(): void {
+async function testPerIpRateLimit(): Promise<void> {
   const ip = `203.0.113.${Math.floor(Math.random() * 250) + 1}`;
   const req = requestFromIp(ip);
   let allowed = 0;
   for (let i = 0; i < EMBED_LIMITS.perIpPerMinute; i++) {
-    if (checkEmbedIpLimit(req).allowed) allowed += 1;
+    if ((await checkEmbedIpLimit(req)).allowed) allowed += 1;
   }
   assert(allowed === EMBED_LIMITS.perIpPerMinute, "all requests within the per-IP budget allowed");
-  const blocked = checkEmbedIpLimit(req);
+  const blocked = await checkEmbedIpLimit(req);
   assert(!blocked.allowed, "request over the per-IP budget is blocked");
   assert(blocked.retryAfterSeconds > 0, "blocked response carries Retry-After");
 }
 
-function testPerKeyRateLimit(): void {
+async function testPerKeyRateLimit(): Promise<void> {
   const key = `pk_${"b".repeat(32)}_${Date.now()}`;
   let allowed = 0;
   for (let i = 0; i < EMBED_LIMITS.perKeyPerMinute; i++) {
-    if (checkEmbedKeyLimit(key).allowed) allowed += 1;
+    if ((await checkEmbedKeyLimit(key)).allowed) allowed += 1;
   }
   assert(allowed === EMBED_LIMITS.perKeyPerMinute, "per-key budget allows configured volume");
-  assert(!checkEmbedKeyLimit(key).allowed, "per-key budget blocks the overflow request");
+  assert(!(await checkEmbedKeyLimit(key)).allowed, "per-key budget blocks the overflow request");
 }
 
-function testInvalidKeyProbeThrottle(): void {
+async function testInvalidKeyProbeThrottle(): Promise<void> {
   // A distinct IP so we don't collide with the per-IP test bucket.
   const req = requestFromIp(`198.51.100.${Math.floor(Math.random() * 250) + 1}`);
   let allowed = 0;
   for (let i = 0; i < EMBED_LIMITS.invalidKeyProbesPerIpPer10Min; i++) {
-    if (recordInvalidKeyProbe(req).allowed) allowed += 1;
+    if ((await recordInvalidKeyProbe(req)).allowed) allowed += 1;
   }
   assert(
     allowed === EMBED_LIMITS.invalidKeyProbesPerIpPer10Min,
     "probe budget lets a few misses through",
   );
   assert(
-    !recordInvalidKeyProbe(req).allowed,
+    !(await recordInvalidKeyProbe(req)).allowed,
     "enumeration attempts get throttled to 429 after the probe budget",
   );
 }
@@ -135,7 +135,9 @@ async function main(): Promise<void> {
   }
 
   console.log(`\nEmbed security tests: ${passed}/${tests.length} passed`);
-  if (process.exitCode) process.exit(process.exitCode);
+  // Force exit: the rate limiter opens a postgres.js pool (whose reconnect
+  // timers keep the event loop alive), so the process would otherwise hang here.
+  process.exit(process.exitCode ?? 0);
 }
 
 void main();

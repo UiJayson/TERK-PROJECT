@@ -1,4 +1,4 @@
-import { checkRateLimitInMemory, clientIp } from "./rate-limit.ts";
+import { checkRateLimit, clientIp } from "./rate-limit.ts";
 
 /**
  * Rate limits for the public embed/chat surface.
@@ -11,10 +11,9 @@ import { checkRateLimitInMemory, clientIp } from "./rate-limit.ts";
  *    crawl (keys are 122-bit random UUIDs, so enumeration is already
  *    infeasible — this just makes probing loud and slow).
  *
- * Note: buckets are in-memory per warm function instance (see rate-limit.ts),
- * so real-world ceilings are `limit × concurrent instances`. That is still an
- * effective abuse brake; for hard global limits move the buckets to Postgres
- * or an edge store.
+ * All three checks are Postgres-backed (same rate_limits table used by auth)
+ * so limits are global across all serverless instances. Falls back to the
+ * per-instance in-memory limiter if Postgres is unreachable.
  */
 export const EMBED_LIMITS = {
   perIpPerMinute: 30,
@@ -31,14 +30,14 @@ export interface EmbedRateLimitResult {
 }
 
 /** Per-IP throttle for the public chat endpoint. */
-export function checkEmbedIpLimit(req: Request): EmbedRateLimitResult {
-  const result = checkRateLimitInMemory(`chat:${clientIp(req)}`, EMBED_LIMITS.perIpPerMinute, MINUTE_MS);
+export async function checkEmbedIpLimit(req: Request): Promise<EmbedRateLimitResult> {
+  const result = await checkRateLimit(`chat:${clientIp(req)}`, EMBED_LIMITS.perIpPerMinute, MINUTE_MS);
   return { ...result, reason: result.allowed ? undefined : "ip" };
 }
 
 /** Per-public-key throttle — caps a workspace widget's total message rate. */
-export function checkEmbedKeyLimit(publicKey: string): EmbedRateLimitResult {
-  const result = checkRateLimitInMemory(
+export async function checkEmbedKeyLimit(publicKey: string): Promise<EmbedRateLimitResult> {
+  const result = await checkRateLimit(
     `embed-key:${publicKey}`,
     EMBED_LIMITS.perKeyPerMinute,
     MINUTE_MS,
@@ -51,8 +50,8 @@ export function checkEmbedKeyLimit(publicKey: string): EmbedRateLimitResult {
  * burned through its probe budget, letting the caller reply 429 instead of
  * 404 and starving enumeration scripts of signal.
  */
-export function recordInvalidKeyProbe(req: Request): EmbedRateLimitResult {
-  const result = checkRateLimitInMemory(
+export async function recordInvalidKeyProbe(req: Request): Promise<EmbedRateLimitResult> {
+  const result = await checkRateLimit(
     `embed-badkey:${clientIp(req)}`,
     EMBED_LIMITS.invalidKeyProbesPerIpPer10Min,
     10 * MINUTE_MS,

@@ -1,4 +1,4 @@
-import { createId } from "./auth-crypto.ts";
+﻿import { createId } from "./auth-crypto.ts";
 import { getSql } from "./db.ts";
 import { log } from "./logger.ts";
 import type { RuntimeChannel } from "./runtime-store.ts";
@@ -141,18 +141,11 @@ function rowToRecentMessage(row: Record<string, unknown>): RecentMessage {
   };
 }
 
-async function setWorkspaceContext(workspaceId: string): Promise<void> {
-  const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
-}
-
 export async function getCustomerProfile(
   customerId: string,
   workspaceId: string,
 ): Promise<CustomerProfile | null> {
   const db = getSql();
-  await setWorkspaceContext(workspaceId);
-
   const rows = await db`
     SELECT * FROM customer_profiles
     WHERE workspace_id = ${workspaceId}
@@ -178,8 +171,6 @@ export async function updateCustomerProfile(
   }>,
 ): Promise<CustomerProfile> {
   const db = getSql();
-  await setWorkspaceContext(workspaceId);
-
   const now = new Date().toISOString();
   const existing = await getCustomerProfile(customerId, workspaceId);
   const phone = updates.phone ?? existing?.phone ?? phoneFromCustomerId(customerId);
@@ -227,7 +218,6 @@ async function ensureCustomerProfile(
   if (existing) return;
 
   const db = getSql();
-  await setWorkspaceContext(workspaceId);
   const now = new Date().toISOString();
 
   await db`
@@ -252,8 +242,6 @@ export async function getRecentMessages(
   limit = RECENT_FETCH_DEFAULT,
 ): Promise<RecentMessage[]> {
   const db = getSql();
-  await setWorkspaceContext(workspaceId);
-
   const rows = await db`
     SELECT role, content, timestamp, metadata FROM conversation_memory
     WHERE workspace_id = ${workspaceId}
@@ -273,8 +261,6 @@ async function countCustomerMessages(
   workspaceId: string,
 ): Promise<number> {
   const db = getSql();
-  await setWorkspaceContext(workspaceId);
-
   const rows = await db`
     SELECT COUNT(*)::int AS total FROM conversation_memory
     WHERE workspace_id = ${workspaceId}
@@ -294,8 +280,6 @@ export async function getConversationSummary(
   workspaceId: string,
 ): Promise<string> {
   const db = getSql();
-  await setWorkspaceContext(workspaceId);
-
   const rows = await db`
     SELECT last_summary FROM customer_profiles
     WHERE workspace_id = ${workspaceId}
@@ -317,8 +301,6 @@ export async function storeMessage(
   await ensureCustomerProfile(customerId, workspaceId);
 
   const db = getSql();
-  await setWorkspaceContext(workspaceId);
-
   const id = createId("mem");
   const now = new Date().toISOString();
   const resolvedSessionId = sessionId ?? defaultSessionId(channel, customerId);
@@ -366,8 +348,6 @@ async function maybeRollSummary(
   channel: RuntimeChannel,
 ): Promise<void> {
   const db = getSql();
-  await setWorkspaceContext(workspaceId);
-
   const countRows = await db`
     SELECT COUNT(*)::int AS total FROM conversation_memory
     WHERE workspace_id = ${workspaceId}

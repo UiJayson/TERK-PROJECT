@@ -1,4 +1,4 @@
-import { createId } from "./auth-crypto.ts";
+﻿import { createId } from "./auth-crypto.ts";
 import { isKnowledgeItemType } from "./knowledge.ts";
 import { generateEmbedding as aiGenerateEmbedding } from "./ai-engine.ts";
 import { EMBEDDING_DIMENSIONS } from "./ai-providers/pricing.ts";
@@ -149,7 +149,6 @@ export async function deleteEmbeddingsForItem(
   itemId: string,
 ): Promise<void> {
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
   await db`
     DELETE FROM knowledge_embeddings
     WHERE workspace_id = ${workspaceId} AND item_id = ${itemId}
@@ -186,7 +185,6 @@ export async function upsertKnowledgeItem(input: {
     input.workspaceId,
   );
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${input.workspaceId}, true)`;
 
   let indexed = 0;
   for (let i = 0; i < chunks.length; i++) {
@@ -269,8 +267,6 @@ export async function searchKnowledge(
   if (!queryEmbedding) return [];
 
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
-
   const vector = vectorLiteral(queryEmbedding);
   const rows = await db`
     SELECT

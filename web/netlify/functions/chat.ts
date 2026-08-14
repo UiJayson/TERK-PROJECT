@@ -30,7 +30,7 @@ async function handler(req: Request, _context: Context) {
   }
 
   // Public endpoint that spends AI credits — throttle per client IP.
-  const limit = checkEmbedIpLimit(req);
+  const limit = await checkEmbedIpLimit(req);
   if (!limit.allowed) {
     return Response.json(
       { error: "Too many messages. Please wait a moment and try again." },
@@ -82,7 +82,7 @@ async function handler(req: Request, _context: Context) {
       if (!workspace) {
         // Starve key-enumeration scripts: after a few misses the prober only
         // ever sees 429, never the 404 signal that distinguishes keys.
-        const probe = recordInvalidKeyProbe(req);
+        const probe = await recordInvalidKeyProbe(req);
         if (!probe.allowed) {
           return Response.json(
             { error: "Too many requests. Please wait and try again." },
@@ -100,7 +100,7 @@ async function handler(req: Request, _context: Context) {
 
       // Cap total spend per widget key, independent of how many IPs the
       // traffic comes from.
-      const keyLimit = checkEmbedKeyLimit(body.public_key);
+      const keyLimit = await checkEmbedKeyLimit(body.public_key);
       if (!keyLimit.allowed) {
         return Response.json(
           { error: "This chat is receiving a lot of messages. Please try again shortly." },

@@ -46,6 +46,14 @@ export function checkRateLimitInMemory(
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
+// When a DB rate-limit call fails, skip the DB for this long and serve from the
+// in-memory fallback. Without this, a Postgres outage makes every request pay
+// the connection attempt (and postgres.js's stacking reconnect backoff) before
+// falling back — turning a DB blip into latency on the very endpoints the
+// limiter guards. One probe per cooldown keeps failover cheap under load.
+const DB_UNAVAILABLE_COOLDOWN_MS = 3000;
+let dbUnavailableUntil = 0;
+
 /**
  * Atomically increments the counter for `key` in Postgres. A single upsert
  * both resets the window when expired and increments within it, so concurrent
@@ -59,6 +67,11 @@ export async function checkRateLimit(
   windowMs: number,
 ): Promise<RateLimitResult> {
   const windowSeconds = Math.max(1, Math.ceil(windowMs / 1000));
+
+  // Fast path during a known DB outage: don't touch Postgres at all.
+  if (Date.now() < dbUnavailableUntil) {
+    return checkRateLimitInMemory(key, maxAttempts, windowMs);
+  }
 
   try {
     const db = getSql();
@@ -88,7 +101,9 @@ export async function checkRateLimit(
     }
     return { allowed: true, retryAfterSeconds: 0 };
   } catch (error) {
-    // Never let the limiter take down the endpoint it protects.
+    // Never let the limiter take down the endpoint it protects. Latch the
+    // outage so the next requests skip the DB entirely until the cooldown.
+    dbUnavailableUntil = Date.now() + DB_UNAVAILABLE_COOLDOWN_MS;
     log.warn("rate_limit_fallback", {
       function: "rate-limit",
       key,

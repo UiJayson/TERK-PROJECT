@@ -46,15 +46,8 @@ function scoreProduct(product: CatalogProduct, keywords: string[]): number {
   return score;
 }
 
-async function setWorkspaceContext(workspaceId: string): Promise<void> {
-  const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
-}
-
 async function listProducts(workspaceId: string): Promise<CatalogProduct[]> {
   const db = getSql();
-  await setWorkspaceContext(workspaceId);
-
   const rows = await db`
     SELECT id, title, content, price, currency, image_url, stock_status, tags, metadata
     FROM knowledge_items
@@ -92,8 +85,6 @@ export async function getProductById(
   productId: string,
 ): Promise<CatalogProduct | null> {
   const db = getSql();
-  await setWorkspaceContext(workspaceId);
-
   const rows = await db`
     SELECT id, title, content, price, currency, image_url, stock_status, tags, metadata
     FROM knowledge_items

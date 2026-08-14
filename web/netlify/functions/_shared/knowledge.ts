@@ -80,7 +80,6 @@ export async function searchKnowledge(
   if (keywords.length === 0) return [];
 
   const db = getSql();
-  await db`SELECT set_config('app.workspace_id', ${workspaceId}, true)`;
 
   const rows = await db`
     SELECT id, title, content, COALESCE(content_type, 'service') AS item_type, tags
