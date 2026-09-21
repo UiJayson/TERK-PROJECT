@@ -25,6 +25,6 @@
   "devDependencies": {
     "husky": "^9.1.7",
     "tsx": "^4.20.3",
-    "yaml": "^2.8.0"
+    "yaml": "^2.9.1"
   }
 }
