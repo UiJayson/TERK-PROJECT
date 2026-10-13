@@ -3,15 +3,13 @@ import { withObservability } from "./_shared/observability.ts";
 import { processWorkspaceMessage } from "./_shared/ai-runtime.ts";
 import { optionalAuth } from "./_shared/auth-http.ts";
 import { findWorkspaceByPublicKey } from "./_shared/auth-store.ts";
-import { resolveNextAgent, runAgentTurn } from "./_shared/orchestrator.ts";
-import { routeMessage } from "./_shared/router.ts";
 import {
   checkEmbedIpLimit,
   checkEmbedKeyLimit,
   recordInvalidKeyProbe,
 } from "./_shared/embed-rate-limit.ts";
 import { log } from "./_shared/logger.ts";
-import type { ChatRequest, ChatResponse, ConversationState } from "./_shared/types.ts";
+import type { ChatRequest, ChatResponse } from "./_shared/types.ts";
 
 async function handler(req: Request, _context: Context) {
   if (req.method === "OPTIONS") {
@@ -167,72 +165,12 @@ async function handler(req: Request, _context: Context) {
       }
     }
 
-    // Legacy public demo path — bundled sample knowledge only.
-    const history = body.history ?? [];
-    const initialState: ConversationState = body.state ?? {
-      active_agent: "reception",
-      last_intent: "greeting",
-    };
-
-    const routing = routeMessage(body.message, {
-      pageUrl: body.page_url,
-      state: initialState,
-    });
-
-    let activeAgent = routing.selected_agent;
-    if (initialState.active_agent === "sales" && routing.selected_agent === "reception") {
-      activeAgent = "sales";
-    }
-
-    const { result, mode } = await runAgentTurn({
-      agent: activeAgent,
-      routing: { ...routing, selected_agent: activeAgent },
-      history,
-      userMessage: body.message,
-    });
-
-    let handoff = result.handoff_request;
-    let reply = result.response;
-    let finalAgent = activeAgent;
-
-    if (handoff?.handoff_requested && handoff.target_agent !== activeAgent) {
-      const nextAgent = resolveNextAgent(activeAgent, handoff);
-      if (nextAgent !== activeAgent) {
-        const followUp = await runAgentTurn({
-          agent: nextAgent,
-          routing: {
-            ...routing,
-            selected_agent: nextAgent,
-            reason: `Handoff from ${activeAgent}: ${handoff.reason}`,
-          },
-          history: [...history, { role: "user", content: body.message }],
-          userMessage: `Handoff context: ${handoff.conversation_summary || body.message}. Continue helping the customer.`,
-        });
-
-        reply = followUp.result.response;
-        finalAgent = nextAgent;
-        handoff = followUp.result.handoff_request;
-      }
-    }
-
-    const response: ChatResponse = {
-      reply,
-      agent: finalAgent,
-      intent: routing.primary_intent,
-      routing_reason: routing.reason,
-      handoff,
-      citations: result.citations,
-      action_log: result.action_log,
-      state: {
-        active_agent: finalAgent,
-        last_intent: routing.primary_intent,
-      },
-      mode,
-    };
-
-    return Response.json(response, {
-      headers: { "Access-Control-Allow-Origin": "*" },
-    });
+    // No session and no workspace key: do not fall through to the sample-knowledge
+    // demo, which calls the model on the platform key.
+    return Response.json(
+      { error: "Unauthorized" },
+      { status: 401, headers: { "Access-Control-Allow-Origin": "*" } },
+    );
   } catch (error) {
     log.error("chat_request_failed", {
       function: "chat",

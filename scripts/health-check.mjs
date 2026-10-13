@@ -58,12 +58,16 @@ await check("Static site responds", async () => {
 });
 
 await check("Functions liveness (/.netlify/functions/health)", async () => {
-  const res = await get("/.netlify/functions/health");
+  const adminToken = process.env.ADMIN_TOKEN;
+  const res = await get("/.netlify/functions/health", {
+    headers: adminToken ? { Authorization: `Bearer ${adminToken}` } : {},
+  });
   if (res.status !== 200) throw new Error(`expected 200, got ${res.status}`);
   const body = await res.json();
   if (body.status !== "ok") throw new Error(`status=${body.status} ${body.error ?? ""}`);
-  const down = Object.entries(body.services ?? {})
-    .filter(([, up]) => !up)
+  if (!body.services) return "liveness only (service map requires ADMIN_TOKEN)";
+  const down = Object.entries(body.services)
+    .filter(([, state]) => state !== "connected")
     .map(([svc]) => svc);
   return down.length ? `services not configured: ${down.join(", ")}` : "all services configured";
 });

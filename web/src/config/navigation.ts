@@ -11,8 +11,29 @@ export interface NavSection {
   items: NavItem[];
 }
 
+/**
+ * Hidden from the sidebar and mobile nav while the core loop is the product.
+ * Routes stay registered, so these URLs still render if opened directly.
+ * Remove a path from this list to show it again.
+ */
+export const hiddenNavPaths = new Set<string>([
+  "/app/analytics",
+  "/app/channels",
+  "/app/onboarding",
+  "/app/validation",
+  "/app/deployment",
+  "/app/modules",
+  "/app/integrations",
+  "/app/billing",
+  "/app/system-health",
+  "/app/admin/health",
+]);
+
+/** Product Catalog, Marketing, BI, and Workflows on My Agents. */
+export const showExtraAgentTabs = false;
+
 /** Sectioned sidebar navigation. Every path maps to a real registered route. */
-export const navSections: NavSection[] = [
+const allNavSections: NavSection[] = [
   {
     label: "Home",
     items: [
@@ -54,14 +75,22 @@ export const navSections: NavSection[] = [
   },
 ];
 
+function visibleNavItems(items: NavItem[]): NavItem[] {
+  return items.filter((item) => !hiddenNavPaths.has(item.path));
+}
+
+export const navSections: NavSection[] = allNavSections
+  .map((section) => ({ ...section, items: visibleNavItems(section.items) }))
+  .filter((section) => section.items.length > 0);
+
 /** Flat list (used for page titles and the mobile drawer). */
 export const appNavItems: NavItem[] = navSections.flatMap((section) => section.items);
 
 /** Mobile bottom navigation: the five highest-traffic destinations. */
-export const bottomNavItems: NavItem[] = [
+export const bottomNavItems: NavItem[] = visibleNavItems([
   { label: "Home", path: "/app", icon: "home" },
   { label: "Chats", path: "/app/conversations", icon: "chat" },
   { label: "Agents", path: "/app/agents", icon: "agents" },
   { label: "Analytics", path: "/app/analytics", icon: "chart" },
   { label: "Settings", path: "/app/settings", icon: "gear" },
-];
+]);
