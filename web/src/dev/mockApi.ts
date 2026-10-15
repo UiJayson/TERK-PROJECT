@@ -617,7 +617,27 @@ export function installMockApi() {
       }
     }
     if (path === "/api/knowledge/upload") {
-      return json({ item: knowledgeItems[7] as unknown as Json, indexed: { chunksIndexed: 14 } });
+      let title = "Uploaded document";
+      let filename = "document.txt";
+      if (init?.body instanceof FormData) {
+        const rawTitle = init.body.get("title");
+        const file = init.body.get("file");
+        if (typeof rawTitle === "string" && rawTitle.trim()) title = rawTitle.trim();
+        if (file instanceof File && file.name) filename = file.name;
+      }
+      const item = {
+        id: `k_${Math.random().toString(36).slice(2, 8)}`,
+        section: "documents",
+        type: "document",
+        tags: [],
+        title,
+        content: `Text extracted from ${filename}.`,
+        document: { filename, mimeType: "text/plain", size: 32 },
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      knowledgeItems.unshift(item as unknown as (typeof knowledgeItems)[number]);
+      return json({ item, indexed: { chunksIndexed: 1 } });
     }
 
     // --- channels ---
