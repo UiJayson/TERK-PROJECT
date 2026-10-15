@@ -1,5 +1,3 @@
-import { getStoredToken } from "../auth/api";
-
 export interface ModuleManifest {
   id: string;
   name: string;
@@ -18,13 +16,11 @@ export interface InstalledModule {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getStoredToken();
   const response = await fetch(path, {
     ...init,
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.headers ?? {}),
     },
   });

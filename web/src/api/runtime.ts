@@ -1,14 +1,11 @@
-import { getStoredToken } from "../auth/api";
 import type { AgentRole } from "../auth/types";
 
 async function request(path: string, init: RequestInit = {}) {
-  const token = getStoredToken();
   const response = await fetch(path, {
     ...init,
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.headers ?? {}),
     },
   });

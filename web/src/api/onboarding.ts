@@ -1,5 +1,3 @@
-import { getStoredToken } from "../auth/api";
-
 export interface WizardStatus {
   complete: boolean;
   sectionsComplete: string[];
@@ -69,13 +67,11 @@ export interface FlaggedChunk {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getStoredToken();
   const response = await fetch(path, {
     ...init,
     credentials: "include",
     headers: {
       ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.headers ?? {}),
     },
   });

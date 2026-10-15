@@ -1,5 +1,3 @@
-import { getStoredToken } from "../auth/api";
-
 export interface DashboardNotification {
   id: string;
   workspaceId: string;
@@ -20,13 +18,11 @@ export interface NotificationPreferences {
 }
 
 async function request(path: string, init: RequestInit = {}) {
-  const token = getStoredToken();
   const response = await fetch(path, {
     ...init,
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.headers ?? {}),
     },
   });

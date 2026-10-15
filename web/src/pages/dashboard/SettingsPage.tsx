@@ -1,7 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { usePermissions } from "../../auth/usePermissions";
-import { getStoredToken, setStoredToken } from "../../auth/api";
 import type { AuthSession } from "../../auth/types";
 import {
   fetchNotificationPreferences,
@@ -46,13 +45,11 @@ export function SettingsPage() {
     setSuccess("");
 
     try {
-      const token = getStoredToken();
       const response = await fetch("/api/settings", {
         method: "PATCH",
         credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           name,
@@ -61,12 +58,10 @@ export function SettingsPage() {
         }),
       });
       const data = (await response.json()) as AuthSession & {
-        token?: string;
         error?: string;
         notificationPreferences?: NotificationPreferences;
       };
       if (!response.ok) throw new Error(data.error ?? "Could not save settings");
-      if (data.token) setStoredToken(data.token);
       if (data.notificationPreferences) {
         setNotificationPrefs(data.notificationPreferences);
       }

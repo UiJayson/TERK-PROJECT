@@ -1,5 +1,3 @@
-import { getStoredToken } from "../auth/api";
-
 export interface DeploymentGate {
   canGoLive: boolean;
   status: "draft" | "staging" | "live";
@@ -33,13 +31,11 @@ export interface RetrievalAnswer {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getStoredToken();
   const response = await fetch(path, {
     ...init,
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.headers ?? {}),
     },
   });
@@ -59,13 +55,11 @@ export async function fetchKbVersions(): Promise<{ versions: KbVersion[] }> {
 }
 
 export async function goLive(): Promise<{ gate: DeploymentGate }> {
-  const token = getStoredToken();
   const response = await fetch("/api/deployment/go-live", {
     method: "POST",
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;

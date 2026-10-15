@@ -1,5 +1,3 @@
-import { getStoredToken } from "../auth/api";
-
 export type KnowledgeSection =
   | "company"
   | "products"
@@ -71,9 +69,7 @@ export const SHARED_KNOWLEDGE_FILES = [
 export type SharedKnowledgeFilePath = (typeof SHARED_KNOWLEDGE_FILES)[number]["path"];
 
 async function request(path: string, init: RequestInit = {}) {
-  const token = getStoredToken();
   const headers = new Headers(init.headers);
-  if (token) headers.set("Authorization", `Bearer ${token}`);
   if (!(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }

@@ -1,7 +1,3 @@
-import { getStoredToken } from "../auth/api";
-
-
-
 export interface PublicWhatsAppChannel {
   connected: boolean;
   status: "connected" | "disconnected" | "error";
@@ -67,8 +63,6 @@ export interface WhatsAppWebhookLog {
 
 async function request(path: string, init: RequestInit = {}) {
 
-  const token = getStoredToken();
-
   const response = await fetch(path, {
 
     ...init,
@@ -78,8 +72,6 @@ async function request(path: string, init: RequestInit = {}) {
     headers: {
 
       "Content-Type": "application/json",
-
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
 
       ...(init.headers ?? {}),
 
