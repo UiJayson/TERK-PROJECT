@@ -67,8 +67,8 @@ export function Sidebar({
 
         <nav className="sidebar__nav" aria-label="Workspace">
           {sections.map((section) => (
-            <div key={section.label} className="sidebar__section">
-              <p className="sidebar__section-label">{section.label}</p>
+            <div key={section.label || "primary"} className="sidebar__section">
+              {section.label ? <p className="sidebar__section-label">{section.label}</p> : null}
               {section.items.map((item) => (
                 <NavLink
                   key={item.path}

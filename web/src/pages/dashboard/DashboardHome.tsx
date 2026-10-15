@@ -17,7 +17,6 @@ import {
   YAxis,
 } from "recharts";
 import { fetchAgents, updateAgent } from "../../api/agents";
-import { openBillingPortal } from "../../api/billing";
 import { fetchChannelsStatus } from "../../api/channels";
 import { fetchKnowledgeItems } from "../../api/knowledge";
 import {
@@ -29,10 +28,8 @@ import {
 import { useAuth } from "../../auth/AuthContext";
 import type { WorkspaceAgent } from "../../auth/types";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
-import { BillingAlerts } from "../../components/billing/BillingAlerts";
 import { NavIcon } from "../../components/ui/NavIcon";
 import { PageHeader } from "../../components/ui/PageHeader";
-import { loadUsageStatus, type BillingAlert } from "../../lib/billing/usage";
 
 const CHART_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)"];
 
@@ -85,20 +82,18 @@ export function DashboardHome() {
   const [togglingAgent, setTogglingAgent] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [billingAlertsList, setBillingAlertsList] = useState<BillingAlert[]>([]);
 
   async function load() {
     setError("");
     setLoading(true);
     try {
-      const [summaryData, agentList, conversationList, knowledge, channelStatus, billingStatus] =
+      const [summaryData, agentList, conversationList, knowledge, channelStatus] =
         await Promise.all([
           fetchAnalyticsSummary(),
           fetchAgents(),
           fetchConversations(),
           fetchKnowledgeItems(),
           fetchChannelsStatus(),
-          loadUsageStatus().catch(() => null),
         ]);
 
       setSummary(summaryData);
@@ -109,7 +104,6 @@ export function DashboardHome() {
         whatsapp: channelStatus.whatsapp.connected,
         instagram: channelStatus.instagram.connected,
       });
-      setBillingAlertsList(billingStatus?.alerts ?? []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load dashboard");
     } finally {
@@ -199,7 +193,6 @@ export function DashboardHome() {
   );
 
   const firstName = user?.name?.split(" ")[0] ?? "there";
-  const plan = summary?.billing?.plan ?? "free";
   const hasData = conversations.length > 0;
 
   if (loading) {
@@ -207,7 +200,7 @@ export function DashboardHome() {
       <div className="page-stack">
         <PageHeader
           title={`Welcome back, ${firstName}`}
-          description="Agent performance summary"
+          description={workspace?.name ?? "Your workspace"}
         />
         <DashboardSkeleton />
       </div>
@@ -218,15 +211,10 @@ export function DashboardHome() {
     <div className="page-stack">
       <PageHeader
         title={`Welcome back, ${firstName}`}
-        description={`${workspace?.name ?? "Your workspace"} · agent performance summary`}
+          description={`${workspace?.name ?? "Your workspace"}`}
       />
 
       {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
-
-      <BillingAlerts
-        alerts={billingAlertsList}
-        onManagePayment={() => void openBillingPortal().catch(() => undefined)}
-      />
 
       {/* Row 1 — performance overview + quick actions */}
       <div className="dash-row dash-row--split">
@@ -234,11 +222,8 @@ export function DashboardHome() {
           <div className="dash-card__header">
             <div>
               <h2 className="dash-card__title">Agent performance</h2>
-              <p className="dash-card__crumb">Overview · all agents</p>
+              <p className="dash-card__crumb">Today</p>
             </div>
-            <Link to="/app/analytics" className="dash-card__link">
-              Full analytics
-            </Link>
           </div>
 
           <div className="dash-perf">
@@ -259,6 +244,9 @@ export function DashboardHome() {
                 <div className="dash-stat__row">
                   <p className="dash-stat__value">{summary?.leadsCount ?? 0}</p>
                 </div>
+                <Link to="/app/leads" className="dash-card__link">
+                  See leads
+                </Link>
               </div>
               <div>
                 <p className="dash-stat__label">AI response rate</p>
@@ -346,16 +334,16 @@ export function DashboardHome() {
               <h2 className="dash-card__title">Quick actions</h2>
             </div>
           </div>
-          <p className="dash-dark-note">Run an action across your workspace.</p>
+          <p className="dash-dark-note">Send a message and see how the assistant replies.</p>
           <div className="dash-dark-actions">
             <Link to="/app/agents" className="btn-pill">
-              Start a test conversation
+              Try the assistant
             </Link>
             <Link to="/app/knowledge" className="btn-pill btn-pill--outline">
-              Upload a knowledge doc
+              What the assistant knows
             </Link>
-            <Link to="/app/channels" className="btn-pill btn-pill--outline">
-              Connect a channel
+            <Link to="/app/leads" className="btn-pill btn-pill--outline">
+              See leads
             </Link>
           </div>
           <div className="dash-dark-footer">
@@ -629,20 +617,6 @@ export function DashboardHome() {
         </section>
       )}
 
-      {/* Row 4 — upgrade banner for free workspaces */}
-      {plan === "free" ? (
-        <section className="dash-banner" aria-label="Upgrade">
-          <div>
-            <p className="dash-banner__title">Unlock your full AI team</p>
-            <p className="dash-banner__note">
-              Higher message limits, every agent, and priority support on paid plans.
-            </p>
-          </div>
-          <Link to="/app/billing" className="btn-pill dash-banner__cta">
-            View plans
-          </Link>
-        </section>
-      ) : null}
     </div>
   );
 }
