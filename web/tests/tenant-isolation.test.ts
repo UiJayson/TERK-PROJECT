@@ -13,9 +13,11 @@ import {
   getConversationById,
   getKnowledgeEntryById,
   getLeadById,
+  saveMessage,
   setSqlClientForTests,
   upsertLead,
 } from "../netlify/functions/_shared/db.ts";
+import { clientVisibleError } from "../netlify/functions/_shared/db-errors.ts";
 import type { RuntimeLead } from "../netlify/functions/_shared/runtime-store.ts";
 
 function assert(condition: boolean, message: string): void {
@@ -226,7 +228,7 @@ function createMemorySql() {
     }
 
     const insert =
-      /^INSERT INTO (\w+) \(([^)]+)\) VALUES \(([^)]+)\)(?: ON CONFLICT \(id\) DO UPDATE SET (.+?))?(?: WHERE ([A-Za-z0-9_.]+) = EXCLUDED\.workspace_id)?$/i.exec(
+      /^INSERT INTO (\w+) \(([^)]+)\) VALUES \(([^)]+)\)(?: ON CONFLICT \(id\) DO (UPDATE SET (.+?)|NOTHING))?(?: WHERE ([A-Za-z0-9_.]+) = EXCLUDED\.workspace_id)?$/i.exec(
         text,
       );
     if (insert) {
@@ -243,9 +245,10 @@ function createMemorySql() {
         tableRows.push(incoming);
         return [];
       }
-      const guard = insert[5];
+      if (!insert[5]) return [];
+      const guard = insert[6];
       if (guard && existing.workspace_id !== incoming.workspace_id) return [];
-      const assignments = (insert[4] ?? "").split(",").map((part) => part.trim()).filter(Boolean);
+      const assignments = (insert[5] ?? "").split(",").map((part) => part.trim()).filter(Boolean);
       for (const assignment of assignments) {
         const match = /^([A-Za-z0-9_]+)\s*=\s*EXCLUDED\.([A-Za-z0-9_]+)$/i.exec(assignment);
         if (!match) continue;
@@ -338,6 +341,50 @@ async function testCrossTenantIdReads(): Promise<void> {
     const notStolen = await getLeadById("ws_owner", "lead_other");
     assert(stillTheirs?.name === "Other lead", "cross-tenant lead id does not overwrite the row");
     assert(notStolen === null, "cross-tenant lead upsert does not move the row");
+
+    await saveMessage({
+      id: "msg_stolen",
+      conversationId: "conv_other",
+      workspaceId: "ws_owner",
+      role: "customer",
+      content: "should not attach",
+      timestamp: now,
+    });
+    await saveMessage({
+      id: "msg_own",
+      conversationId: "conv_owner",
+      workspaceId: "ws_owner",
+      role: "customer",
+      content: "owner note",
+      timestamp: now,
+    });
+    const ownerAfterWrite = await getConversationById("ws_owner", "conv_owner");
+    const otherAfterWrite = await getConversationById("ws_other", "conv_other");
+    assert(
+      ownerAfterWrite?.messages.some((message) => message.content === "owner note"),
+      "owner can save a message on their conversation",
+    );
+    assert(
+      !otherAfterWrite?.messages.some((message) => message.content === "should not attach"),
+      "cross-tenant message insert does not attach",
+    );
+
+    const coded = Object.assign(new Error('null value in column "metadata" of relation "messages"'), {
+      code: "23502",
+    });
+    assert(
+      clientVisibleError(coded, "Test failed").includes("metadata"),
+      "test modal keeps the database error line",
+    );
+    assert(
+      clientVisibleError(new Error("postgres://user:secret@host/db"), "Test failed") === "Test failed",
+      "connection strings stay off the test modal",
+    );
+    assert(
+      clientVisibleError(new Error("Incorrect API key provided: sk-abc123456789"), "Test failed") ===
+        "Incorrect API key provided: [redacted]",
+      "provider key errors stay readable without the key",
+    );
   } finally {
     setSqlClientForTests(null);
   }

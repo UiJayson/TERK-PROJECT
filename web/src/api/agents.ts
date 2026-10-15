@@ -49,14 +49,28 @@ export async function testAgent(
   routing_reason?: string;
   conversation_id?: string;
 }> {
-  const data = await request(`/api/agents/${id}/test`, {
+  const response = await fetch(`/api/agents/${id}/test`, {
     method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       message,
       conversation_id: options?.conversationId,
       history: options?.history,
     }),
   });
+  const raw = await response.text();
+  let data: Record<string, unknown> = {};
+  try {
+    data = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+  } catch {
+    data = {};
+  }
+  if (!response.ok) {
+    const serverError = typeof data.error === "string" ? data.error.trim() : "";
+    const snippet = raw.replace(/\s+/g, " ").trim().slice(0, 180);
+    throw new Error(serverError || snippet || `Test failed (${response.status})`);
+  }
 
   return {
     reply: String(data.reply ?? ""),

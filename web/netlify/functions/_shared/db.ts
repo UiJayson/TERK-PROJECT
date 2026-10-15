@@ -709,11 +709,19 @@ export async function saveMessage(input: {
   const metadata: Record<string, unknown> = {};
   if (input.agent) metadata.agent = input.agent;
   if (input.handoff) metadata.handoff = input.handoff;
-  // Insert only when the conversation belongs to this workspace, so a known
-  // conversation id cannot be used to append a message onto another tenant.
+
+  // Same INSERT shape as before M2. The workspace check is a separate read so a
+  // known conversation id cannot receive another tenant's message.
+  const owned = await db`
+    SELECT * FROM conversations
+    WHERE id = ${input.conversationId} AND workspace_id = ${input.workspaceId}
+    LIMIT 1
+  `;
+  if (owned.length === 0) return;
+
   await db`
     INSERT INTO messages (id, conversation_id, workspace_id, role, content, timestamp, metadata)
-    SELECT
+    VALUES (
       ${input.id},
       ${input.conversationId},
       ${input.workspaceId},
@@ -721,10 +729,6 @@ export async function saveMessage(input: {
       ${input.content},
       ${input.timestamp},
       ${db.json(metadata as never)}
-    WHERE EXISTS (
-      SELECT 1 FROM conversations
-      WHERE id = ${input.conversationId}
-        AND workspace_id = ${input.workspaceId}
     )
     ON CONFLICT (id) DO NOTHING
   `;

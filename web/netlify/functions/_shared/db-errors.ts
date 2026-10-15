@@ -149,6 +149,19 @@ export function publicErrorMessage(error: unknown, fallback = "Request failed"):
   return message;
 }
 
+/** One line safe to show in the signed-in test modal. Keeps the cause; redacts secrets. */
+export function clientVisibleError(error: unknown, fallback: string): string {
+  if (!(error instanceof Error) || !error.message.trim()) return fallback;
+  const line = error.message.split("\n")[0]?.replace(/\s+/g, " ").trim() ?? "";
+  if (!line) return fallback;
+  const redacted = line
+    .replace(/postgres(?:ql)?:\/\/\S+/gi, "[redacted]")
+    .replace(/\bsk-[A-Za-z0-9_-]{6,}\b/g, "[redacted]")
+    .replace(/\bBearer\s+\S+/gi, "Bearer [redacted]");
+  if (!redacted || redacted === "[redacted]") return fallback;
+  return redacted.slice(0, 200);
+}
+
 export function dbErrorToResponse(error: unknown): Response {
   const mapped = mapDbError(error);
 

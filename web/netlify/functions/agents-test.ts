@@ -1,5 +1,5 @@
 import type { Config, Context } from "@netlify/functions";
-import { publicErrorMessage } from "./_shared/db-errors.ts";
+import { clientVisibleError, publicErrorMessage } from "./_shared/db-errors.ts";
 import { withObservability } from "./_shared/observability.ts";
 import { processWorkspaceMessage } from "./_shared/ai-runtime.ts";
 import { isAgentId } from "./_shared/agents-catalog.ts";
@@ -56,14 +56,22 @@ async function handler(req: Request, context: Context) {
     });
   } catch (error) {
     console.error("agents-test.ts request failed:", error);
-    const message = publicErrorMessage(error, "Test failed");
-    if (message === "NO_ACTIVE_AGENTS") {
+    const published = publicErrorMessage(error, "");
+    if (published === "NO_ACTIVE_AGENTS") {
       return jsonResponse(
         { error: "This agent is paused. Turn it on before testing." },
         { status: 400 },
       );
     }
-    return jsonResponse({ error: message }, { status: 500 });
+    const message = clientVisibleError(
+      published ? new Error(published) : error,
+      "Test failed",
+    );
+    const status =
+      error && typeof error === "object" && "status" in error && typeof error.status === "number"
+        ? error.status
+        : 500;
+    return jsonResponse({ error: message }, { status });
   }
 };
 
