@@ -49,7 +49,7 @@ export function SetupPage() {
         />
         <section className="card setup-form">
           <p className="setup-form__done">
-            {businessName.trim()} · {hours.trim()} · {price.trim()}
+            {businessName.trim()} · {hours.trim()} · {price.trim()} · {contact.trim()}
           </p>
           <div className="setup-form__actions">
             <Link to="/app/agents" className="btn-pill">

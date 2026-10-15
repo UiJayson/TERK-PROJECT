@@ -45,10 +45,16 @@ export function OnboardingPage() {
         listDocuments().catch(() => ({ documents: [] })),
         listContradictions().catch(() => ({ chunks: [] })),
       ]);
-      setStatus(s);
-      setData(d);
-      setDocuments(docs.documents);
-      setFlagged(flags.chunks);
+      setStatus(
+        s ?? {
+          complete: false,
+          sectionsComplete: [],
+          sectionsMissing: Object.keys(SECTION_LABEL),
+        },
+      );
+      setData(d ?? null);
+      setDocuments(Array.isArray(docs.documents) ? docs.documents : []);
+      setFlagged(Array.isArray(flags.chunks) ? flags.chunks : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load onboarding");
     } finally {
