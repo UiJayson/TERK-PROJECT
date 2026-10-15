@@ -85,7 +85,7 @@ const agents = [
 
 const mkMsg = (
   id: string,
-  role: "customer" | "agent",
+  role: "customer" | "agent" | "staff",
   content: string,
   h: number,
   agent?: string,
@@ -515,6 +515,18 @@ export function installMockApi() {
         };
         conversations.unshift(conv);
       }
+      if (conv.conversationStatus === "escalated") {
+        return json({
+          reply: "A team member will continue this conversation shortly. Thank you for your patience.",
+          mode: "mock",
+          citations: [],
+          action_log: ["Escalated conversation — AI paused"],
+          handoff: null,
+          routing_reason: "Conversation escalated — awaiting human agent.",
+          conversation_id: id,
+          escalated: true,
+        });
+      }
       const stamp = new Date().toISOString();
       conv.messages.push(
         { id: `m_${Date.now()}_u`, role: "customer", content: message, sentAt: stamp },
@@ -522,6 +534,7 @@ export function installMockApi() {
       );
       conv.preview = reply;
       conv.updatedAt = stamp;
+      conv.conversationStatus = "open";
       return json({
         reply,
         mode: "mock",
@@ -530,16 +543,33 @@ export function installMockApi() {
         handoff: null,
         routing_reason: "FAQ about opening hours",
         conversation_id: id,
+        escalated: false,
       });
     }
 
     // --- conversations / leads / analytics ---
     if (path === "/api/conversations") return json({ conversations });
-    if (/^\/api\/conversations\/[\w-]+\/resolve$/.test(path)) {
-      const id = path.split("/")[3];
-      const conv = conversations.find((c) => c.id === id);
-      if (conv) conv.conversationStatus = "resolved";
-      return json({ ok: true });
+    const convAction = path.match(/^\/api\/conversations\/([\w-]+)\/(reply|resume|resolve)$/);
+    if (convAction && method === "POST") {
+      const conv = conversations.find((c) => c.id === convAction[1]);
+      if (!conv) return json({ error: "Conversation not found." }, 404);
+      if (convAction[2] === "reply") {
+        const body = JSON.parse(String(init?.body ?? "{}")) as Json;
+        const message = String(body.message ?? "").trim();
+        if (!message) return json({ error: "Message is required." }, 400);
+        const stamp = new Date().toISOString();
+        conv.messages.push({ id: `m_${Date.now()}_s`, role: "staff", content: message, sentAt: stamp });
+        conv.preview = message;
+        conv.updatedAt = stamp;
+        conv.conversationStatus = "escalated";
+        return json({ ok: true, status: "escalated" });
+      }
+      if (convAction[2] === "resume") {
+        conv.conversationStatus = "open";
+        return json({ ok: true, status: "open" });
+      }
+      conv.conversationStatus = "resolved";
+      return json({ ok: true, status: "resolved" });
     }
     if (path === "/api/leads") return json({ leads });
     if (path === "/api/analytics/summary") return json({ summary: analyticsSummary });

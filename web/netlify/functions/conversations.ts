@@ -4,7 +4,8 @@ import { jsonResponse, optionsResponse, requireAuthWithWorkspaceAccess, withRole
 import { apiResponseCache, getOrCompute, invalidateWorkspaceCaches, workspaceCacheKey } from "./_shared/cache.ts";
 import { cachedJsonResponse } from "./_shared/http-cache.ts";
 import * as db from "./_shared/db.ts";
-import { listConversationsPage } from "./_shared/runtime-store.ts";
+import { sanitizeText } from "./_shared/sanitize.ts";
+import { appendStaffReply, listConversationsPage, resumeAssistant } from "./_shared/runtime-store.ts";
 
 const LIST_CACHE_TTL_MS = 5_000; // dedup window: identical requests within 5s share one DB read
 
@@ -54,10 +55,46 @@ async function handler(req: Request, context: Context) {
     });
   }
 
+  if (req.method === "POST" && conversationId && action === "reply") {
+    const denied = withRole(auth, ["owner", "admin"]);
+    if (denied) return denied;
+
+    const body = (await req.json().catch(() => ({}))) as { message?: string };
+    const message = sanitizeText(typeof body.message === "string" ? body.message : "", 4000);
+    if (!message) {
+      return jsonResponse({ error: "Message is required." }, { status: 400 });
+    }
+
+    const saved = await appendStaffReply({
+      workspaceId: auth.workspace.id,
+      conversationId,
+      content: message,
+    });
+    if (!saved) {
+      return jsonResponse({ error: "Conversation not found." }, { status: 404 });
+    }
+    return jsonResponse({ ok: true, message: saved, status: "escalated" });
+  }
+
+  if (req.method === "POST" && conversationId && action === "resume") {
+    const denied = withRole(auth, ["owner", "admin"]);
+    if (denied) return denied;
+
+    const resumed = await resumeAssistant(auth.workspace.id, conversationId);
+    if (!resumed) {
+      return jsonResponse({ error: "Conversation not found." }, { status: 404 });
+    }
+    return jsonResponse({ ok: true, conversationId, status: "open" });
+  }
+
   if (req.method === "POST" && conversationId && action === "resolve") {
     const denied = withRole(auth, ["owner", "admin"]);
     if (denied) return denied;
 
+    const existing = await db.getConversationById(auth.workspace.id, conversationId);
+    if (!existing) {
+      return jsonResponse({ error: "Conversation not found." }, { status: 404 });
+    }
     await db.setConversationStatus(auth.workspace.id, conversationId, "resolved");
     invalidateWorkspaceCaches(auth.workspace.id);
     return jsonResponse({ ok: true, conversationId, status: "resolved" });

@@ -1,20 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { usePermissions } from "../../auth/usePermissions";
-import { fetchConversationsPage, resolveConversation, type RuntimeConversation } from "../../api/runtime";
+import {
+  fetchConversationsPage,
+  replyToConversation,
+  resolveConversation,
+  resumeAssistant,
+  type RuntimeConversation,
+} from "../../api/runtime";
 import { ConversationDetail } from "../../components/conversations/ConversationDetail";
-import { ConversationFilters } from "../../components/conversations/ConversationFilters";
 import { ConversationList } from "../../components/conversations/ConversationList";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { PageHeader } from "../../components/ui/PageHeader";
-import { Link, useSearchParams } from "react-router-dom";
-import {
-  type Conversation,
-  type ConversationAgent,
-  type ConversationChannelFilter,
-  matchesChannelFilter,
-} from "../../data/conversations";
+import type { Conversation } from "../../data/conversations";
 
 function toConversation(item: RuntimeConversation): Conversation {
   return {
@@ -39,12 +39,9 @@ export function ConversationsPage() {
   const [items, setItems] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [agentFilters, setAgentFilters] = useState<ConversationAgent[]>([]);
-  const [channelFilter, setChannelFilter] = useState<ConversationChannelFilter>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [resolveBusy, setResolveBusy] = useState(false);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
@@ -52,35 +49,17 @@ export function ConversationsPage() {
       const page = await fetchConversationsPage({ limit: 50 });
       const mapped = page.items.map(toConversation);
       setItems(mapped);
-      setNextCursor(page.nextCursor);
       setSelectedId((current) => {
         if (requestedId && mapped.some((item) => item.id === requestedId)) return requestedId;
-        return current ?? mapped[0]?.id ?? null;
+        if (current && mapped.some((item) => item.id === current)) return current;
+        return mapped[0]?.id ?? null;
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load conversations");
+      setError(err instanceof Error ? err.message : "Could not load chats");
     } finally {
       setLoading(false);
     }
   }, [requestedId]);
-
-  const loadMore = useCallback(async () => {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const page = await fetchConversationsPage({ limit: 50, cursor: nextCursor });
-      const mapped = page.items.map(toConversation);
-      setItems((current) => {
-        const seen = new Set(current.map((item) => item.id));
-        return [...current, ...mapped.filter((item) => !seen.has(item.id))];
-      });
-      setNextCursor(page.nextCursor);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load more conversations");
-    } finally {
-      setLoadingMore(false);
-    }
-  }, [nextCursor, loadingMore]);
 
   useEffect(() => {
     void load();
@@ -90,41 +69,51 @@ export function ConversationsPage() {
     if (requestedId) setSelectedId(requestedId);
   }, [requestedId]);
 
-  const conversations = useMemo(() => {
-    return items.filter((conversation) => {
-      const agentOk =
-        agentFilters.length === 0 || agentFilters.includes(conversation.agentUsed);
-      const channelOk = matchesChannelFilter(conversation.channel, channelFilter);
-      return agentOk && channelOk;
-    });
-  }, [items, agentFilters, channelFilter]);
+  const selected = items.find((conversation) => conversation.id === selectedId) ?? null;
 
-  const selected =
-    conversations.find((conversation) => conversation.id === selectedId) ??
-    conversations[0] ??
-    null;
-
-  function toggleAgent(agent: ConversationAgent) {
-    setAgentFilters((current) =>
-      current.includes(agent)
-        ? current.filter((value) => value !== agent)
-        : [...current, agent],
-    );
-  }
-
-  function toggleChannelFilter(filter: ConversationChannelFilter) {
-    setChannelFilter(filter);
-  }
-
-  async function handleResolve(conversationId: string) {
-    setResolveBusy(true);
+  async function handleSend(event: FormEvent) {
+    event.preventDefault();
+    if (!selected || !canWriteConversations) return;
+    const message = draft.trim();
+    if (!message) return;
+    setBusy(true);
+    setError("");
     try {
-      await resolveConversation(conversationId);
+      await replyToConversation(selected.id, message);
+      setDraft("");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send reply");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleResume() {
+    if (!selected || !canWriteConversations) return;
+    setBusy(true);
+    setError("");
+    try {
+      await resumeAssistant(selected.id);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not turn the assistant back on");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleResolve() {
+    if (!selected || !canWriteConversations) return;
+    setBusy(true);
+    setError("");
+    try {
+      await resolveConversation(selected.id);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not resolve conversation");
     } finally {
-      setResolveBusy(false);
+      setBusy(false);
     }
   }
 
@@ -132,72 +121,42 @@ export function ConversationsPage() {
     <div className="page-stack conv-page">
       <PageHeader
         title="Chats"
-        description="Threads with your customers, including test messages."
-        actions={
-          <button type="button" className="agent-btn agent-btn--ghost" onClick={() => void load()}>
-            Refresh
-          </button>
-        }
+        description="Read a thread and answer as yourself."
       />
 
       {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
 
-      <ConversationFilters
-        agents={agentFilters}
-        channelFilter={channelFilter}
-        onToggleAgent={toggleAgent}
-        onChannelFilterChange={toggleChannelFilter}
-        onClear={() => {
-          setAgentFilters([]);
-          setChannelFilter("all");
-        }}
-      />
-
       {loading ? (
-        <LoadingState label="Loading conversations…" />
+        <LoadingState label="Loading chats…" />
+      ) : items.length === 0 ? (
+        <EmptyState
+          title="No chats yet"
+          description="Send a message from Home. The reply is saved here."
+          action={
+            <Link to="/app" className="btn-pill">
+              Try the assistant
+            </Link>
+          }
+        />
       ) : (
         <div className="conv-layout">
-          <aside className="conv-layout__list" aria-label="Conversation list">
-            <div className="conv-layout__list-header">
-              <h2>Inbox</h2>
-              <span>{conversations.length}</span>
-            </div>
-            {conversations.length === 0 ? (
-              <EmptyState
-                title="No conversations yet"
-                description="Send a message from Home. The reply is saved here."
-                action={
-                  <Link to="/app" className="btn-pill">
-                    Try the assistant
-                  </Link>
-                }
-              />
-            ) : (
-              <>
-                <ConversationList
-                  conversations={conversations}
-                  selectedId={selected?.id ?? null}
-                  onSelect={setSelectedId}
-                />
-                {nextCursor ? (
-                  <button
-                    type="button"
-                    className="agent-btn agent-btn--ghost"
-                    onClick={() => void loadMore()}
-                    disabled={loadingMore}
-                  >
-                    {loadingMore ? "Loading…" : "Load more"}
-                  </button>
-                ) : null}
-              </>
-            )}
+          <aside className="conv-layout__list" aria-label="Chats">
+            <ConversationList
+              conversations={items}
+              selectedId={selected?.id ?? null}
+              onSelect={setSelectedId}
+            />
           </aside>
-
           <div className="conv-layout__detail">
             <ConversationDetail
               conversation={selected}
-              onResolve={canWriteConversations ? (id) => void handleResolve(id) : undefined}
-              resolveBusy={resolveBusy}
+              canReply={canWriteConversations}
+              draft={draft}
+              busy={busy}
+              onDraftChange={setDraft}
+              onSend={(event) => void handleSend(event)}
+              onResume={canWriteConversations ? () => void handleResume() : undefined}
+              onResolve={canWriteConversations ? () => void handleResolve() : undefined}
             />
           </div>
         </div>

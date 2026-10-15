@@ -38,7 +38,7 @@ export interface RuntimeConversation {
   routingReason?: string;
   messages: Array<{
     id: string;
-    role: "customer" | "agent" | "system";
+    role: "customer" | "agent" | "system" | "staff";
     agent?: AgentRole;
     content: string;
     sentAt: string;
@@ -140,6 +140,17 @@ export async function fetchConversations(): Promise<RuntimeConversation[]> {
 
 export async function resolveConversation(conversationId: string): Promise<void> {
   await request(`/api/conversations/${conversationId}/resolve`, { method: "POST" });
+}
+
+export async function replyToConversation(conversationId: string, message: string): Promise<void> {
+  await request(`/api/conversations/${conversationId}/reply`, {
+    method: "POST",
+    body: JSON.stringify({ message }),
+  });
+}
+
+export async function resumeAssistant(conversationId: string): Promise<void> {
+  await request(`/api/conversations/${conversationId}/resume`, { method: "POST" });
 }
 
 export async function fetchLeadsPage(

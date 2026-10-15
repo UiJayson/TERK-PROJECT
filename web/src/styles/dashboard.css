@@ -849,7 +849,7 @@
   border: 1px solid var(--dash-line);
   border-radius: var(--dash-radius);
   background: var(--dash-surface);
-  box-shadow: var(--dash-shadow);
+  box-shadow: none;
   overflow: hidden;
 }
 
@@ -923,8 +923,12 @@
 }
 
 .conv-list-item__name {
-  font-weight: 700;
+  display: block;
+  font-weight: 650;
   font-size: 0.95rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .conv-list-item__top time {
@@ -1060,15 +1064,16 @@
   border: 1px solid var(--dash-line);
 }
 
-.conv-message--customer {
+.conv-message--customer,
+.conv-message--agent {
+  align-self: flex-start;
+}
+
+.conv-message--staff {
   align-self: flex-end;
   background: var(--dash-accent);
   border-color: var(--dash-accent);
   color: white;
-}
-
-.conv-message--agent {
-  align-self: flex-start;
 }
 
 .conv-message--system {
@@ -1094,6 +1099,39 @@
   white-space: pre-wrap;
   font-size: 0.95rem;
   line-height: 1.45;
+}
+
+.conv-hold {
+  margin: 0.25rem 0 0;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+}
+
+.conv-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.9rem 1.1rem 1.1rem;
+  border-top: 1px solid var(--dash-line);
+  background: var(--surface);
+}
+
+.conv-reply textarea {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--border-default);
+  border-radius: var(--input-radius);
+  padding: 0.7rem 0.85rem;
+  font: inherit;
+  resize: vertical;
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+.conv-reply__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .conv-sentiment--positive {
@@ -1746,6 +1784,12 @@
   color: var(--accent);
   font-weight: 600;
   text-decoration: none;
+}
+
+.home-test__paused {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
 }
 
 .agent-test {

@@ -22,6 +22,7 @@ export function DashboardHome() {
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
+  const [paused, setPaused] = useState(false);
 
   async function load() {
     setError("");
@@ -56,6 +57,11 @@ export function DashboardHome() {
         history,
       });
       setConversationId(result.conversation_id ?? conversationId);
+      if (result.escalated) {
+        setPaused(true);
+        return;
+      }
+      setPaused(false);
       setHistory((current) => [
         ...current,
         { role: "user", content: message },
@@ -127,6 +133,11 @@ export function DashboardHome() {
                 {sending ? <p className="empty-panel__hint">Thinking…</p> : null}
               </div>
 
+              {paused ? (
+                <p className="home-test__paused">
+                  The assistant is paused on this chat. Answer from Chats, or turn it back on there.
+                </p>
+              ) : null}
               {sendError ? <p className="auth-form__error">{sendError}</p> : null}
 
               <form className="agent-test__form" onSubmit={(event) => void handleSubmit(event)}>

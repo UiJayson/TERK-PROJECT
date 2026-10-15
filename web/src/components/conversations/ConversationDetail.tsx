@@ -1,140 +1,103 @@
-import {
-  AGENT_LABELS,
-  CHANNEL_LABELS,
-  LEAD_STATUS_LABELS,
-  SENTIMENT_LABELS,
-  type Conversation,
-} from "../../data/conversations";
-import { ChannelIcon } from "./ChannelIcon";
+import type { FormEvent } from "react";
+import type { Conversation } from "../../data/conversations";
 import { EmptyState } from "../ui/EmptyState";
 
 interface ConversationDetailProps {
   conversation: Conversation | null;
-  onResolve?: (conversationId: string) => void;
-  resolveBusy?: boolean;
+  canReply: boolean;
+  draft: string;
+  busy?: boolean;
+  onDraftChange: (value: string) => void;
+  onSend: (event: FormEvent) => void;
+  onResume?: () => void;
+  onResolve?: () => void;
 }
 
-function formatTime(value: string): string {
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(value));
-  } catch {
-    return value;
-  }
-}
-
-function contactLine(conversation: Conversation): string {
-  const { email, phone, handle } = conversation.customer;
-  return [email, phone, handle].filter(Boolean).join(" · ") || "No contact details";
+function speaker(conversation: Conversation, role: Conversation["messages"][number]["role"]): string {
+  if (role === "customer") return conversation.customer.name;
+  if (role === "staff") return "You";
+  if (role === "system") return "Note";
+  return "Assistant";
 }
 
 export function ConversationDetail({
   conversation,
+  canReply,
+  draft,
+  busy,
+  onDraftChange,
+  onSend,
+  onResume,
   onResolve,
-  resolveBusy,
 }: ConversationDetailProps) {
   if (!conversation) {
     return (
       <div className="conv-detail conv-detail--empty">
         <EmptyState
           title="Select a conversation"
-          description="Choose a thread from the inbox to read the full history."
+          description="Choose a thread to read it and reply."
         />
       </div>
     );
   }
 
+  const paused = conversation.conversationStatus === "escalated";
+
   return (
     <section className="conv-detail">
       <header className="conv-detail__header">
         <div>
-          <h2 className="conv-detail__name">
-            <ChannelIcon channel={conversation.channel} size={18} />
-            {conversation.customer.name}
-          </h2>
-          <p className="conv-detail__contact">{contactLine(conversation)}</p>
+          <h2 className="conv-detail__name">{conversation.customer.name}</h2>
+          {paused ? <p className="conv-hold">The assistant is paused.</p> : null}
         </div>
-        <time dateTime={conversation.updatedAt}>{formatTime(conversation.updatedAt)}</time>
-        {conversation.conversationStatus === "escalated" && onResolve ? (
-          <button
-            type="button"
-            className="agent-btn agent-btn--primary"
-            disabled={resolveBusy}
-            onClick={() => onResolve(conversation.id)}
-          >
-            {resolveBusy ? "Resolving…" : "Mark resolved"}
-          </button>
-        ) : null}
       </header>
-
-      <dl className="conv-detail__stats">
-        <div>
-          <dt>Customer</dt>
-          <dd>{conversation.customer.name}</dd>
-        </div>
-        <div>
-          <dt>Channel</dt>
-          <dd className="conv-detail__channel">
-            <ChannelIcon channel={conversation.channel} size={14} />
-            {CHANNEL_LABELS[conversation.channel]}
-          </dd>
-        </div>
-        <div>
-          <dt>Agent used</dt>
-          <dd>{AGENT_LABELS[conversation.agentUsed]}</dd>
-        </div>
-        <div>
-          <dt>Status</dt>
-          <dd>{conversation.conversationStatus ?? "open"}</dd>
-        </div>
-        <div>
-          <dt>Lead status</dt>
-          <dd>{LEAD_STATUS_LABELS[conversation.leadStatus]}</dd>
-        </div>
-        <div>
-          <dt>Sentiment</dt>
-          <dd className={`conv-sentiment conv-sentiment--${conversation.sentiment}`}>
-            {SENTIMENT_LABELS[conversation.sentiment]}
-          </dd>
-        </div>
-        <div>
-          <dt>Time</dt>
-          <dd>{formatTime(conversation.updatedAt)}</dd>
-        </div>
-      </dl>
 
       <div className="conv-thread">
         {conversation.messages.map((message) => (
           <article
             key={message.id}
-            className={`conv-message conv-message--${message.role}${
-              message.handoff ? " conv-message--handoff" : ""
-            }`}
+            className={`conv-message conv-message--${message.role}`}
           >
             <header className="conv-message__meta">
-              <span>
-                {message.role === "customer"
-                  ? conversation.customer.name
-                  : message.role === "system"
-                    ? message.handoff
-                      ? "Handoff"
-                      : "System"
-                    : AGENT_LABELS[message.agent ?? conversation.agentUsed]}
-              </span>
-              <time dateTime={message.sentAt}>{formatTime(message.sentAt)}</time>
+              <span>{speaker(conversation, message.role)}</span>
             </header>
-            {message.handoff ? (
-              <p className="conv-message__handoff">
-                {AGENT_LABELS[message.handoff.from]} handed off to{" "}
-                {AGENT_LABELS[message.handoff.to]}
-              </p>
-            ) : null}
             <p className="conv-message__body">{message.content}</p>
           </article>
         ))}
       </div>
+
+      {canReply ? (
+        <form className="conv-reply" onSubmit={onSend}>
+          <label className="sr-only" htmlFor="chat-reply">
+            Reply
+          </label>
+          <textarea
+            id="chat-reply"
+            value={draft}
+            onChange={(event) => onDraftChange(event.target.value)}
+            placeholder="Write a reply"
+            rows={3}
+            maxLength={4000}
+            disabled={busy}
+            required
+          />
+          <div className="conv-reply__actions">
+            <button className="btn-pill" type="submit" disabled={busy || !draft.trim()}>
+              {busy ? "Sending…" : "Send"}
+            </button>
+            {paused && onResume ? (
+              <button className="btn-pill btn-pill--outline" type="button" onClick={onResume} disabled={busy}>
+                Let the assistant reply again
+              </button>
+            ) : null}
+            {onResolve ? (
+              <button className="btn-pill btn-pill--ghost" type="button" onClick={onResolve} disabled={busy}>
+                Mark resolved
+              </button>
+            ) : null}
+          </div>
+        </form>
+      ) : null}
     </section>
   );
 }
