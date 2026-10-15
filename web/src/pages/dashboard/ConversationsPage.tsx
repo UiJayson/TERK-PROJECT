@@ -8,7 +8,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { PageHeader } from "../../components/ui/PageHeader";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   type Conversation,
   type ConversationAgent,
@@ -34,6 +34,8 @@ function toConversation(item: RuntimeConversation): Conversation {
 
 export function ConversationsPage() {
   const { canWriteConversations } = usePermissions();
+  const [searchParams] = useSearchParams();
+  const requestedId = searchParams.get("id");
   const [items, setItems] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -51,13 +53,16 @@ export function ConversationsPage() {
       const mapped = page.items.map(toConversation);
       setItems(mapped);
       setNextCursor(page.nextCursor);
-      setSelectedId((current) => current ?? mapped[0]?.id ?? null);
+      setSelectedId((current) => {
+        if (requestedId && mapped.some((item) => item.id === requestedId)) return requestedId;
+        return current ?? mapped[0]?.id ?? null;
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load conversations");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [requestedId]);
 
   const loadMore = useCallback(async () => {
     if (!nextCursor || loadingMore) return;
@@ -80,6 +85,10 @@ export function ConversationsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (requestedId) setSelectedId(requestedId);
+  }, [requestedId]);
 
   const conversations = useMemo(() => {
     return items.filter((conversation) => {
@@ -156,10 +165,10 @@ export function ConversationsPage() {
             {conversations.length === 0 ? (
               <EmptyState
                 title="No conversations yet"
-                description="Test an agent in My Agents. Replies are saved here automatically."
+                description="Send a message from Home. The reply is saved here."
                 action={
-                  <Link to="/app/agents" className="agent-btn agent-btn--primary">
-                    Open My Agents
+                  <Link to="/app" className="btn-pill">
+                    Try the assistant
                   </Link>
                 }
               />

@@ -1734,6 +1734,20 @@
   white-space: pre-wrap;
 }
 
+.home-test .agent-test {
+  padding: 0;
+}
+
+.home-test__link {
+  margin: 0.85rem 0 0;
+}
+
+.home-test__link a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
 .agent-test {
   display: flex;
   flex-direction: column;
@@ -1784,6 +1798,12 @@
   border-radius: var(--input-radius);
   padding: 0.7rem 0.85rem;
   font: inherit;
+}
+
+@media (max-width: 520px) {
+  .home-test .agent-test__form {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 1100px) {
