@@ -1,18 +1,17 @@
 import type { AuthSession, WorkspaceRole } from "./types";
 
-const TOKEN_KEY = "aios_token";
+const LEGACY_TOKEN_KEY = "aios_token";
 
-export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function setStoredToken(token: string | null) {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    localStorage.removeItem(TOKEN_KEY);
+/** Drop any JWT left in localStorage by older builds. The session is the cookie. */
+function clearLegacyToken(): void {
+  try {
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+  } catch {
+    // Private mode or a blocked storage API should not break login.
   }
 }
+
+clearLegacyToken();
 
 async function parseJson(response: Response) {
   try {
@@ -23,10 +22,8 @@ async function parseJson(response: Response) {
 }
 
 function authHeaders(): HeadersInit {
-  const token = getStoredToken();
   return {
     "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 }
 
@@ -94,7 +91,6 @@ export async function registerAccount(input: {
 
   const session = asSession(data);
   if (!session) throw new Error("Invalid registration response");
-  if (typeof data.token === "string") setStoredToken(data.token);
   return session;
 }
 
@@ -113,21 +109,18 @@ export async function loginAccount(input: {
 
   const session = asSession(data);
   if (!session) throw new Error("Invalid login response");
-  if (typeof data.token === "string") setStoredToken(data.token);
   return session;
 }
 
 export async function logoutAccount(): Promise<void> {
   await authRequest("/api/auth/logout", { method: "POST" });
-  setStoredToken(null);
+  clearLegacyToken();
 }
 
 export async function fetchSession(): Promise<AuthSession | null> {
   const { ok, data } = await authRequest("/api/auth/me");
   if (!ok) return null;
-  // The server re-issues a fresh token on each session check (sliding
-  // session) — adopt it so the stored token never goes stale.
-  if (typeof data.token === "string") setStoredToken(data.token);
+  // Sliding renewal arrives as a new HttpOnly cookie on this response.
   return asSession(data);
 }
 
@@ -163,6 +156,6 @@ export async function resetPassword(input: {
     throw new Error(String(data.error ?? "Reset failed"));
   }
 
-  setStoredToken(null);
+  clearLegacyToken();
   return String(data.message ?? "Password updated.");
 }

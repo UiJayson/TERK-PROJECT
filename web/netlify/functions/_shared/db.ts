@@ -39,6 +39,12 @@ function getActiveWorkspaceId(): string | null {
 
 export { dbErrorToResponse, mapDbError };
 
+/** Test-only. Points queries at a stand-in client so isolation tests need no Postgres. */
+export function setSqlClientForTests(client: ReturnType<typeof postgres> | null): void {
+  sql = client;
+  connectionVerified = client !== null;
+}
+
 export function getSql(): ReturnType<typeof postgres> {
   if (!sql) {
     // Serverless pooling: one connection per warm function instance (a Netlify
@@ -484,7 +490,10 @@ export async function getConversationById(
   if (rows.length === 0) return null;
 
   const messageRows = await db`
-    SELECT * FROM messages WHERE conversation_id = ${conversationId} ORDER BY timestamp ASC
+    SELECT * FROM messages
+    WHERE conversation_id = ${conversationId}
+      AND (workspace_id = ${workspaceId} OR workspace_id IS NULL)
+    ORDER BY timestamp ASC
   `;
   return rowToConversation(
     rows[0] as Record<string, unknown>,
@@ -494,6 +503,7 @@ export async function getConversationById(
 
 /** Batch-load all messages for a set of conversations in one query (no N+1). */
 async function loadMessagesByConversation(
+  workspaceId: string,
   conversationIds: string[],
 ): Promise<Map<string, RuntimeMessage[]>> {
   const byConversation = new Map<string, RuntimeMessage[]>();
@@ -503,6 +513,7 @@ async function loadMessagesByConversation(
   const messageRows = await db`
     SELECT * FROM messages
     WHERE conversation_id = ANY(${conversationIds})
+      AND (workspace_id = ${workspaceId} OR workspace_id IS NULL)
     ORDER BY conversation_id, timestamp ASC
   `;
   for (const msg of messageRows) {
@@ -523,6 +534,7 @@ export async function getConversations(workspaceId: string): Promise<RuntimeConv
     ORDER BY updated_at DESC
   `;
   const messagesByConversation = await loadMessagesByConversation(
+    workspaceId,
     convRows.map((row) => String(row.id)),
   );
   return convRows.map((row) =>
@@ -580,6 +592,7 @@ export async function getConversationsPage(
   const hasMore = convRows.length > limit;
   const pageRows = hasMore ? convRows.slice(0, limit) : [...convRows];
   const messagesByConversation = await loadMessagesByConversation(
+    workspaceId,
     pageRows.map((row) => String(row.id)),
   );
 
@@ -616,6 +629,7 @@ export async function getConversationMessagesPage(
         JOIN conversations c ON c.id = m.conversation_id
         WHERE m.conversation_id = ${conversationId}
           AND c.workspace_id = ${workspaceId}
+          AND (m.workspace_id = ${workspaceId} OR m.workspace_id IS NULL)
           AND (m.timestamp, m.id) < (${cursor.u}, ${cursor.i})
         ORDER BY m.timestamp DESC, m.id DESC
         LIMIT ${limit + 1}
@@ -625,6 +639,7 @@ export async function getConversationMessagesPage(
         JOIN conversations c ON c.id = m.conversation_id
         WHERE m.conversation_id = ${conversationId}
           AND c.workspace_id = ${workspaceId}
+          AND (m.workspace_id = ${workspaceId} OR m.workspace_id IS NULL)
         ORDER BY m.timestamp DESC, m.id DESC
         LIMIT ${limit + 1}
       `;
@@ -676,6 +691,7 @@ export async function saveConversation(conversation: RuntimeConversation): Promi
       routing_reason = EXCLUDED.routing_reason,
       customer = EXCLUDED.customer,
       updated_at = EXCLUDED.updated_at
+    WHERE conversations.workspace_id = EXCLUDED.workspace_id
   `;
 }
 
@@ -687,22 +703,28 @@ export async function saveMessage(input: {
   timestamp: string;
   agent?: RuntimeMessage["agent"];
   handoff?: RuntimeMessage["handoff"];
-  workspaceId?: string;
+  workspaceId: string;
 }): Promise<void> {
   const db = getSql();
   const metadata: Record<string, unknown> = {};
   if (input.agent) metadata.agent = input.agent;
   if (input.handoff) metadata.handoff = input.handoff;
+  // Insert only when the conversation belongs to this workspace, so a known
+  // conversation id cannot be used to append a message onto another tenant.
   await db`
     INSERT INTO messages (id, conversation_id, workspace_id, role, content, timestamp, metadata)
-    VALUES (
+    SELECT
       ${input.id},
       ${input.conversationId},
-      ${input.workspaceId ?? null},
+      ${input.workspaceId},
       ${input.role},
       ${input.content},
       ${input.timestamp},
       ${db.json(metadata as never)}
+    WHERE EXISTS (
+      SELECT 1 FROM conversations
+      WHERE id = ${input.conversationId}
+        AND workspace_id = ${input.workspaceId}
     )
     ON CONFLICT (id) DO NOTHING
   `;
@@ -831,7 +853,21 @@ export async function upsertLead(
       status = EXCLUDED.status,
       lead_data = EXCLUDED.lead_data,
       updated_at = EXCLUDED.updated_at
+    WHERE leads.workspace_id = EXCLUDED.workspace_id
   `;
+}
+
+export async function getLeadById(
+  workspaceId: string,
+  leadId: string,
+): Promise<RuntimeLead | null> {
+  const db = getSql();
+  const rows = await db`
+    SELECT * FROM leads
+    WHERE id = ${leadId} AND workspace_id = ${workspaceId}
+    LIMIT 1
+  `;
+  return rows.length ? rowToLead(rows[0] as Record<string, unknown>) : null;
 }
 
 export async function getKnowledgeFile(
@@ -867,6 +903,7 @@ export async function setKnowledgeFile(
       ON CONFLICT (id) DO UPDATE SET
         content = EXCLUDED.content,
         updated_at = EXCLUDED.updated_at
+      WHERE knowledge_items.workspace_id = EXCLUDED.workspace_id
     `;
   });
 }

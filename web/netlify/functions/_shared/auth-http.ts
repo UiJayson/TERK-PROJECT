@@ -94,14 +94,13 @@ export function authSuccessResponse(
   payload: AuthResponse,
   token: string,
 ): Response {
-  return jsonResponse(
-    { ...payload, token },
-    {
-      headers: {
-        "Set-Cookie": sessionCookieHeader(token),
-      },
+  // The JWT stays in the HttpOnly cookie. Putting it in the body would let
+  // page script read it back out of /api/auth/me.
+  return jsonResponse(payload, {
+    headers: {
+      "Set-Cookie": sessionCookieHeader(token),
     },
-  );
+  });
 }
 
 export function logoutResponse() {

@@ -1,6 +1,6 @@
 /**
  * Performance-infrastructure test suite.
- * Run: npm run test:perf  (tsx tests/performance.test.ts)
+ * Run: npm run test:perf  (tsx web/tests/performance.test.ts)
  *
  * Covers the building blocks the scale work relies on:
  *  - TTL cache: hit/miss/expiry/eviction/prefix invalidation
@@ -11,14 +11,14 @@
  *  - Concurrency limiter: caps parallelism, rejects when the queue is full
  */
 
-import { TtlCache, getOrCompute } from "../web/netlify/functions/_shared/cache.ts";
-import { decodeCursor, encodeCursor } from "../web/netlify/functions/_shared/db.ts";
-import { cachedJsonResponse, computeEtag } from "../web/netlify/functions/_shared/http-cache.ts";
+import { TtlCache, getOrCompute } from "../netlify/functions/_shared/cache.ts";
+import { decodeCursor, encodeCursor } from "../netlify/functions/_shared/db.ts";
+import { cachedJsonResponse, computeEtag } from "../netlify/functions/_shared/http-cache.ts";
 import {
   CircuitBreaker,
   CircuitOpenError,
   ConcurrencyLimiter,
-} from "../web/netlify/functions/_shared/circuit-breaker.ts";
+} from "../netlify/functions/_shared/circuit-breaker.ts";
 
 function assert(condition: boolean, message: string): void {
   if (!condition) throw new Error(`FAIL: ${message}`);

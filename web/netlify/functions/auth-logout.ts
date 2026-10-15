@@ -11,8 +11,7 @@ async function handler(req: Request, _context: Context) {
   }
 
   // Revoke server-side, not just clear the cookie: bumping sessionVersion
-  // invalidates every outstanding JWT for this user (including copies in
-  // localStorage or stolen tokens).
+  // invalidates every outstanding JWT for this user, including a stolen copy.
   const auth = await optionalAuth(req);
   if (auth) {
     await incrementUserSessionVersion(auth.user.id);

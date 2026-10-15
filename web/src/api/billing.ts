@@ -1,5 +1,3 @@
-import { getStoredToken } from "../auth/api";
-
 export interface PlanDetails {
   id: string;
   name: string;
@@ -45,13 +43,11 @@ export interface BillingOverview {
 }
 
 async function request(path: string, init: RequestInit = {}) {
-  const token = getStoredToken();
   const response = await fetch(path, {
     ...init,
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init.headers ?? {}),
     },
   });
