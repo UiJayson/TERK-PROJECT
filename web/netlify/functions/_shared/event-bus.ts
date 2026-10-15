@@ -4,6 +4,7 @@ import { log } from "./logger.ts";
 import { captureException } from "./sentry.ts";
 import { sendNotification } from "./notifications.ts";
 import { getSiteUrl } from "./config.ts";
+import { ensureEventsSchema, isUndefinedTable } from "./schema-ensure.ts";
 import { triggerWorkflowsByEvent } from "./workflow-engine.ts";
 
 export type EventType = db.EventType;
@@ -94,12 +95,36 @@ export async function publish(
   eventType: EventType,
   payload: Record<string, unknown>,
 ): Promise<db.EventRecord> {
-  return db.saveEvent(workspaceId, {
+  const event = {
     id: createId("evt"),
     type: eventType,
     payload,
-    status: "pending",
-  });
+    status: "pending" as const,
+  };
+  try {
+    return await db.saveEvent(workspaceId, event);
+  } catch (error) {
+    if (!isUndefinedTable(error)) throw error;
+  }
+
+  try {
+    await ensureEventsSchema();
+    return await db.saveEvent(workspaceId, event);
+  } catch (error) {
+    if (!isUndefinedTable(error)) throw error;
+    console.warn("events table is missing; continuing without the event log");
+    return {
+      id: event.id,
+      workspaceId,
+      type: eventType,
+      payload,
+      status: "pending",
+      retryCount: 0,
+      error: null,
+      createdAt: new Date().toISOString(),
+      processedAt: null,
+    };
+  }
 }
 
 async function dispatchEvent(event: db.EventRecord): Promise<void> {

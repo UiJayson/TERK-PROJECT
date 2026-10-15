@@ -23,7 +23,8 @@ export interface ModuleAgentContext {
 /**
  * Build the combined module context for a tenant + agent role. Safe to call on
  * every turn: a tenant with no installed modules yields an empty block, adding
- * nothing to the prompt.
+ * nothing to the prompt. A missing tenant_modules table is treated as every
+ * registered module enabled, so chat still runs before the schema is migrated.
  */
 export async function buildModuleAgentContext(
   workspaceId: string,

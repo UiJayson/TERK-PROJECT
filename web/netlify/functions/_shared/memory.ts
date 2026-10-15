@@ -1,5 +1,6 @@
 ﻿import { createId } from "./auth-crypto.ts";
 import { getSql } from "./db.ts";
+import { ensureMemorySchema, isUndefinedTable } from "./schema-ensure.ts";
 import { log } from "./logger.ts";
 import type { RuntimeChannel } from "./runtime-store.ts";
 
@@ -423,8 +424,43 @@ function profileFromCollectedFields(
   return { name: mergedName, phone: mergedPhone, email: mergedEmail };
 }
 
+async function withMemoryTables<T>(run: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!isUndefinedTable(error)) throw error;
+  }
+  try {
+    await ensureMemorySchema();
+    return await run();
+  } catch (error) {
+    if (!isUndefinedTable(error)) throw error;
+    console.warn("conversation memory tables are missing; continuing without memory");
+    return fallback;
+  }
+}
+
 /** Load memory context before agent turn — parallel for low latency. */
 export async function loadMemoryContext(input: {
+  workspaceId: string;
+  customerId: string;
+  channel: RuntimeChannel;
+  sessionId: string;
+  collectedFields?: Record<string, string>;
+  recentLimit?: number;
+}): Promise<MemoryContext> {
+  return withMemoryTables(() => loadMemoryContextFromDb(input), {
+    customerId: input.customerId,
+    sessionId: input.sessionId,
+    profile: emptyProfile(input.customerId, input.workspaceId),
+    summary: "",
+    recentMessages: [],
+    totalMessageCount: 0,
+    useSummaryOnly: false,
+  });
+}
+
+async function loadMemoryContextFromDb(input: {
   workspaceId: string;
   customerId: string;
   channel: RuntimeChannel;
@@ -488,6 +524,20 @@ export async function loadMemoryContext(input: {
 
 /** Persist user + assistant turns after agent responds. */
 export async function persistTurn(input: {
+  workspaceId: string;
+  customerId: string;
+  channel: RuntimeChannel;
+  sessionId: string;
+  userMessage: string;
+  assistantMessage: string;
+  agent?: string;
+  intent?: string;
+  collectedFields?: Record<string, string>;
+}): Promise<void> {
+  await withMemoryTables(() => persistTurnInDb(input), undefined);
+}
+
+async function persistTurnInDb(input: {
   workspaceId: string;
   customerId: string;
   channel: RuntimeChannel;

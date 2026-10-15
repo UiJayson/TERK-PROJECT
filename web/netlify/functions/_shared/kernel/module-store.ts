@@ -9,6 +9,8 @@
  */
 
 import { ensureDbConnection, getSql } from "../db.ts";
+import { ensureModuleSchema, isUndefinedTable } from "../schema-ensure.ts";
+import { getModule, getRegisteredModuleIds } from "./registry.ts";
 
 export interface InstalledModuleRecord {
   workspaceId: string;
@@ -17,9 +19,7 @@ export interface InstalledModuleRecord {
   installedAt: string;
 }
 
-/** Module ids a tenant currently has installed, in install order. */
-export async function getInstalledModuleIds(workspaceId: string): Promise<string[]> {
-  await ensureDbConnection();
+async function selectInstalledIds(workspaceId: string): Promise<string[]> {
   const db = getSql();
   const rows = await db`
     SELECT module_id FROM tenant_modules
@@ -29,16 +29,71 @@ export async function getInstalledModuleIds(workspaceId: string): Promise<string
   return rows.map((row) => String(row.module_id));
 }
 
+/** Every registered module. Used when tenant_modules was never created. */
+async function defaultEnabledModuleIds(): Promise<string[]> {
+  const { ensureKernelBooted } = await import("./index.ts");
+  ensureKernelBooted();
+  return getRegisteredModuleIds();
+}
+
+/**
+ * When the registry table is missing, create it and treat every built-in
+ * module as installed. An existing empty table is a real "nothing installed"
+ * choice and is left alone.
+ */
+async function seedDefaultModules(workspaceId: string): Promise<string[]> {
+  const ids = await defaultEnabledModuleIds();
+  const db = getSql();
+  for (const moduleId of ids) {
+    const version = getModule(moduleId)?.version ?? "1.0.0";
+    try {
+      await db`
+        INSERT INTO tenant_modules (workspace_id, module_id, version, installed_at)
+        VALUES (${workspaceId}, ${moduleId}, ${version}, now())
+        ON CONFLICT (workspace_id, module_id) DO NOTHING
+      `;
+    } catch (error) {
+      console.warn("default module seed failed:", error);
+      return ids;
+    }
+  }
+  return ids;
+}
+
+/** Module ids a tenant currently has installed, in install order. */
+export async function getInstalledModuleIds(workspaceId: string): Promise<string[]> {
+  await ensureDbConnection();
+  try {
+    return await selectInstalledIds(workspaceId);
+  } catch (error) {
+    if (!isUndefinedTable(error)) throw error;
+  }
+
+  let schemaReady = false;
+  try {
+    await ensureModuleSchema();
+    schemaReady = true;
+  } catch (error) {
+    console.warn("tenant_modules schema ensure failed:", error);
+  }
+
+  if (schemaReady) {
+    try {
+      const ids = await selectInstalledIds(workspaceId);
+      if (ids.length > 0) return ids;
+      return await seedDefaultModules(workspaceId);
+    } catch (error) {
+      if (!isUndefinedTable(error)) throw error;
+    }
+  }
+
+  return defaultEnabledModuleIds();
+}
+
 /** True if the tenant has the given module installed. */
 export async function isModuleInstalled(workspaceId: string, moduleId: string): Promise<boolean> {
-  await ensureDbConnection();
-  const db = getSql();
-  const rows = await db`
-    SELECT 1 FROM tenant_modules
-    WHERE workspace_id = ${workspaceId} AND module_id = ${moduleId}
-    LIMIT 1
-  `;
-  return rows.length > 0;
+  const ids = await getInstalledModuleIds(workspaceId);
+  return ids.includes(moduleId);
 }
 
 /**
@@ -46,12 +101,11 @@ export async function isModuleInstalled(workspaceId: string, moduleId: string): 
  * a no-op on the row (the caller runs the adapter's `onTenantInstall`, which is
  * itself idempotent). Returns true if a new row was created.
  */
-export async function recordInstall(
+async function insertInstall(
   workspaceId: string,
   moduleId: string,
   version: string,
 ): Promise<boolean> {
-  await ensureDbConnection();
   const db = getSql();
   const rows = await db`
     INSERT INTO tenant_modules (workspace_id, module_id, version, installed_at)
@@ -62,19 +116,37 @@ export async function recordInstall(
   return rows.length > 0;
 }
 
+export async function recordInstall(
+  workspaceId: string,
+  moduleId: string,
+  version: string,
+): Promise<boolean> {
+  await ensureDbConnection();
+  try {
+    return await insertInstall(workspaceId, moduleId, version);
+  } catch (error) {
+    if (!isUndefinedTable(error)) throw error;
+    await ensureModuleSchema();
+    return insertInstall(workspaceId, moduleId, version);
+  }
+}
+
 /** Remove the tenant's install record for a module. Idempotent. */
 export async function recordUninstall(workspaceId: string, moduleId: string): Promise<void> {
   await ensureDbConnection();
   const db = getSql();
-  await db`
-    DELETE FROM tenant_modules
-    WHERE workspace_id = ${workspaceId} AND module_id = ${moduleId}
-  `;
+  try {
+    await db`
+      DELETE FROM tenant_modules
+      WHERE workspace_id = ${workspaceId} AND module_id = ${moduleId}
+    `;
+  } catch (error) {
+    if (!isUndefinedTable(error)) throw error;
+    await ensureModuleSchema();
+  }
 }
 
-/** Full install records for a tenant (drives GET /api/modules/installed). */
-export async function listInstalledModules(workspaceId: string): Promise<InstalledModuleRecord[]> {
-  await ensureDbConnection();
+async function selectInstalledRecords(workspaceId: string): Promise<InstalledModuleRecord[]> {
   const db = getSql();
   const rows = await db`
     SELECT workspace_id, module_id, version, installed_at
@@ -87,5 +159,23 @@ export async function listInstalledModules(workspaceId: string): Promise<Install
     moduleId: String(row.module_id),
     version: String(row.version),
     installedAt: new Date(row.installed_at as string).toISOString(),
+  }));
+}
+
+/** Full install records for a tenant (drives GET /api/modules/installed). */
+export async function listInstalledModules(workspaceId: string): Promise<InstalledModuleRecord[]> {
+  const ids = await getInstalledModuleIds(workspaceId);
+  try {
+    const records = await selectInstalledRecords(workspaceId);
+    if (records.length > 0) return records;
+  } catch (error) {
+    if (!isUndefinedTable(error)) throw error;
+  }
+  const now = new Date().toISOString();
+  return ids.map((moduleId) => ({
+    workspaceId,
+    moduleId,
+    version: getModule(moduleId)?.version ?? "1.0.0",
+    installedAt: now,
   }));
 }
