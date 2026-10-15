@@ -1,4 +1,4 @@
-import { redactString, redactValue } from "../web/netlify/functions/_shared/redact.ts";
+import { redactString, redactValue } from "../netlify/functions/_shared/redact.ts";
 
 function assert(condition: boolean, message: string): void {
   if (!condition) throw new Error(message);

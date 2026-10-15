@@ -1,5 +1,5 @@
 /**
- * Security test suite — run with: npx tsx tests/security.test.ts
+ * Security test suite — run with: npx tsx web/tests/security.test.ts
  *
  * Covers: password hashing, JWT integrity/expiry/revocation fields, session
  * cookies, rate limiting, secret/placeholder validation, admin token guard,
@@ -24,18 +24,18 @@ import {
   sessionCookieHeader,
   verifyPassword,
   verifySessionToken,
-} from "../web/netlify/functions/_shared/auth-crypto.ts";
-import { isConfiguredSecret } from "../web/netlify/functions/_shared/config.ts";
-import { isAdminAuthorized } from "../web/netlify/functions/_shared/admin-auth.ts";
-import { checkRateLimit, clientIp } from "../web/netlify/functions/_shared/rate-limit.ts";
-import { verifyMetaWebhookSignature } from "../web/netlify/functions/_shared/whatsapp.ts";
-import { verifyStripeWebhookSignature } from "../web/netlify/functions/_shared/stripe-billing.ts";
+} from "../netlify/functions/_shared/auth-crypto.ts";
+import { isConfiguredSecret } from "../netlify/functions/_shared/config.ts";
+import { isAdminAuthorized } from "../netlify/functions/_shared/admin-auth.ts";
+import { checkRateLimit, clientIp } from "../netlify/functions/_shared/rate-limit.ts";
+import { verifyMetaWebhookSignature } from "../netlify/functions/_shared/whatsapp.ts";
+import { verifyStripeWebhookSignature } from "../netlify/functions/_shared/stripe-billing.ts";
 import {
   scanExtractedText,
   validateUploadFile,
-} from "../web/netlify/functions/_shared/upload-validation.ts";
-import { hasMinimumRole, isWorkspaceRole } from "../web/netlify/functions/_shared/rbac.ts";
-import { redactString } from "../web/netlify/functions/_shared/redact.ts";
+} from "../netlify/functions/_shared/upload-validation.ts";
+import { hasMinimumRole, isWorkspaceRole } from "../netlify/functions/_shared/rbac.ts";
+import { redactString } from "../netlify/functions/_shared/redact.ts";
 
 function assert(condition: boolean, message: string): void {
   if (!condition) throw new Error(message);
@@ -159,24 +159,25 @@ function testSessionCookieFlags(): void {
 
 // --- Rate limiting -------------------------------------------------------------
 
-function testRateLimitAllowsWithinBudget(): void {
+async function testRateLimitAllowsWithinBudget(): Promise<void> {
   for (let i = 0; i < 5; i++) {
-    assert(checkRateLimit("t:allow", 5, 60_000).allowed, `attempt ${i + 1}/5 must be allowed`);
+    const result = await checkRateLimit("t:allow", 5, 60_000);
+    assert(result.allowed, `attempt ${i + 1}/5 must be allowed`);
   }
 }
 
-function testRateLimitBlocksOverBudget(): void {
-  for (let i = 0; i < 5; i++) checkRateLimit("t:block", 5, 60_000);
-  const result = checkRateLimit("t:block", 5, 60_000);
+async function testRateLimitBlocksOverBudget(): Promise<void> {
+  for (let i = 0; i < 5; i++) await checkRateLimit("t:block", 5, 60_000);
+  const result = await checkRateLimit("t:block", 5, 60_000);
   assert(!result.allowed, "6th attempt must be blocked");
   assert(result.retryAfterSeconds >= 1, "must return Retry-After");
 }
 
 async function testRateLimitWindowResets(): Promise<void> {
-  for (let i = 0; i < 3; i++) checkRateLimit("t:reset", 3, 50);
-  assert(!checkRateLimit("t:reset", 3, 50).allowed, "must be blocked inside window");
+  for (let i = 0; i < 3; i++) await checkRateLimit("t:reset", 3, 50);
+  assert(!(await checkRateLimit("t:reset", 3, 50)).allowed, "must be blocked inside window");
   await new Promise((r) => setTimeout(r, 60));
-  assert(checkRateLimit("t:reset", 3, 50).allowed, "must reset after window elapses");
+  assert((await checkRateLimit("t:reset", 3, 50)).allowed, "must reset after window elapses");
 }
 
 function testClientIpHeaderPriority(): void {
