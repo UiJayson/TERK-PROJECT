@@ -284,7 +284,6 @@ const analyticsSummary = {
     { week: "W4", rate: 93.4 },
   ],
   leadConversion: 27.3,
-  salesInfluenced: 1240000,
   mostActiveAgent: "reception",
   mostActiveAgentShare: 54,
   agentActivity: [

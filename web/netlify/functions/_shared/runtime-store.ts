@@ -524,7 +524,6 @@ export async function getAnalyticsSummary(workspaceId: string) {
     channelMix,
     responseTrend,
     leadConversion,
-    salesInfluenced: leads.filter((lead) => lead.assignedAgent === "sales").length * 1200,
     mostActiveAgent,
     mostActiveAgentShare:
       totalConversations === 0

@@ -17,6 +17,7 @@ export function AdminHealthPage() {
   const [generatedAt, setGeneratedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [needsOperatorToken, setNeedsOperatorToken] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -25,7 +26,15 @@ export function AdminHealthPage() {
         setDashboard(data.dashboard);
         setGeneratedAt(data.generatedAt);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not load admin health");
+        const status =
+          err instanceof Error && "status" in err
+            ? (err as Error & { status?: number }).status
+            : undefined;
+        if (status === 401) {
+          setNeedsOperatorToken(true);
+        } else {
+          setError(err instanceof Error ? err.message : "Could not load admin health");
+        }
       } finally {
         setLoading(false);
       }
@@ -43,6 +52,15 @@ export function AdminHealthPage() {
         description="Platform-wide health metrics for workspace owners."
       />
 
+      {needsOperatorToken ? (
+        <section className="card">
+          <h2>Operator access only</h2>
+          <p>
+            This view is for the platform operator token, not your workspace login.
+            Signing in as an owner does not show other workspaces’ health.
+          </p>
+        </section>
+      ) : null}
       {error ? <ErrorBanner message={error} /> : null}
       {loading ? <LoadingState label="Loading admin health…" /> : null}
 

@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import { ChatWidget } from "../components/ChatWidget";
 
 const AGENTS = [
   {
@@ -144,11 +143,8 @@ export function HomePage() {
 
       <footer className="home-footer">
         <span>Harbor AI</span>
-        <span>Try the live chat in the corner to see routing in action.</span>
         <Link to="/login">Sign in</Link>
       </footer>
-
-      <ChatWidget pageUrl="https://harbor-ai-business-os.netlify.app/" />
     </div>
   );
 }
