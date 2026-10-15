@@ -45,18 +45,15 @@ export function SetupPage() {
       <div className="page-stack">
         <PageHeader
           title="The assistant can use this"
-          description={`${savedName} is saved. Ask it about your hours from My Agents.`}
+          description={`${savedName} is saved. Ask it about your hours from Home.`}
         />
         <section className="card setup-form">
           <p className="setup-form__done">
             {businessName.trim()} · {hours.trim()} · {price.trim()} · {contact.trim()}
           </p>
           <div className="setup-form__actions">
-            <Link to="/app/agents" className="btn-pill">
+            <Link to="/app" className="btn-pill">
               Try the assistant
-            </Link>
-            <Link to="/app" className="btn-pill btn-pill--outline">
-              Back to Home
             </Link>
           </div>
         </section>

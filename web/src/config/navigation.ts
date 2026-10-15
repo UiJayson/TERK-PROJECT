@@ -33,16 +33,12 @@ export const hiddenNavPaths = new Set<string>([
 /** Product Catalog, Marketing, BI, and Workflows on My Agents. */
 export const showExtraAgentTabs = false;
 
-/**
- * Four places, plus My Agents while the test chat still lives on that page.
- * Home links to it with the words "Try the assistant".
- */
+/** Four places. The test chat lives on Home. */
 const primaryNav: NavItem[] = [
   { label: "Home", path: "/app", icon: "home" },
   { label: "Chats", path: "/app/conversations", icon: "chat" },
   { label: "Knowledge", path: "/app/knowledge", icon: "book" },
   { label: "Account", path: "/app/settings", icon: "gear" },
-  { label: "My Agents", path: "/app/agents", icon: "agents" },
 ];
 
 /** Titles for routes that stay reachable by URL but are not in the nav. */
@@ -59,6 +55,7 @@ const hiddenRouteTitles: NavItem[] = [
   { label: "System Health", path: "/app/system-health", icon: "spark" },
   { label: "Admin Health", path: "/app/admin/health", icon: "spark" },
   { label: "Setup", path: "/app/setup", icon: "book" },
+  { label: "My Agents", path: "/app/agents", icon: "agents" },
 ];
 
 /** Flat sidebar. An empty section label keeps the list from looking like an ops console. */
@@ -67,8 +64,8 @@ export const navSections: NavSection[] = [{ label: "", items: primaryNav }];
 /** Flat list (used for page titles and the mobile drawer). */
 export const appNavItems: NavItem[] = primaryNav;
 
-/** Mobile bottom navigation matches the four primary places. My Agents stays in the drawer. */
-export const bottomNavItems: NavItem[] = primaryNav.filter((item) => item.path !== "/app/agents");
+/** Mobile bottom navigation matches the four primary places. */
+export const bottomNavItems: NavItem[] = primaryNav;
 
 export function pageTitleForPath(pathname: string): string {
   const routes = [...appNavItems, ...hiddenRouteTitles].sort(

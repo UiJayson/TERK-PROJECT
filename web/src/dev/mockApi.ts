@@ -489,15 +489,47 @@ export function installMockApi() {
       return json({ agent: agent as unknown as Json });
     }
     if (/^\/api\/agents\/\w+\/test$/.test(path)) {
+      const body = init?.body ? (JSON.parse(String(init.body)) as Json) : {};
+      const message = String(body.message ?? "").trim() || "Hello";
+      const existingId = typeof body.conversation_id === "string" ? body.conversation_id : "";
+      const id = existingId || "conv_test_mock";
+      const reply =
+        "Thanks for reaching out! We're open Mon–Sat 9:00–18:00 at 14 Adeola Odeku St, Victoria Island. Would you like me to book you a consultation?";
+      let conv = conversations.find((item) => item.id === id);
+      if (!conv) {
+        conv = {
+          id,
+          customer: { name: "You", email: "amara@bloomvine.studio" },
+          channel: "dashboard",
+          agentUsed: "reception",
+          conversationStatus: "open",
+          leadStatus: "new",
+          sentiment: "neutral",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          preview: reply,
+          unread: true,
+          intent: "test",
+          routingReason: "Test from Home",
+          messages: [],
+        };
+        conversations.unshift(conv);
+      }
+      const stamp = new Date().toISOString();
+      conv.messages.push(
+        { id: `m_${Date.now()}_u`, role: "customer", content: message, sentAt: stamp },
+        { id: `m_${Date.now()}_a`, role: "agent", agent: "reception", content: reply, sentAt: stamp },
+      );
+      conv.preview = reply;
+      conv.updatedAt = stamp;
       return json({
-        reply:
-          "Thanks for reaching out! We're open Mon–Sat 9:00–18:00 at 14 Adeola Odeku St, Victoria Island. Would you like me to book you a consultation?",
+        reply,
         mode: "mock",
         citations: [{ source: "company", topic: "Opening hours & location" }],
-        action_log: ["retrieved 2 knowledge chunks", "no handoff needed"],
+        action_log: ["retrieved 2 knowledge chunks"],
         handoff: null,
         routing_reason: "FAQ about opening hours",
-        conversation_id: "conv_test_mock",
+        conversation_id: id,
       });
     }
 
