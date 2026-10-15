@@ -91,12 +91,40 @@ export async function fetchKnowledgeItems(input?: {
   section?: KnowledgeSection | "all";
   q?: string;
 }): Promise<KnowledgeItem[]> {
+  const overview = await fetchKnowledgeOverview(input);
+  return overview.items;
+}
+
+export async function fetchKnowledgeOverview(input?: {
+  section?: KnowledgeSection | "all";
+  q?: string;
+}): Promise<{ items: KnowledgeItem[]; needsSetup: boolean }> {
   const params = new URLSearchParams();
   if (input?.section && input.section !== "all") params.set("section", input.section);
   if (input?.q?.trim()) params.set("q", input.q.trim());
   const query = params.toString();
   const data = await request(`/api/knowledge${query ? `?${query}` : ""}`);
-  return (data.items as KnowledgeItem[]) ?? [];
+  return {
+    items: (data.items as KnowledgeItem[]) ?? [],
+    needsSetup: data.needsSetup === true,
+  };
+}
+
+export async function saveSetupAnswers(input: {
+  businessName: string;
+  description: string;
+  hours: string;
+  price: string;
+  contact: string;
+}): Promise<{ workspaceName: string; renamed: boolean }> {
+  const data = await request("/api/knowledge", {
+    method: "POST",
+    body: JSON.stringify({ setup: true, ...input }),
+  });
+  return {
+    workspaceName: String(data.workspaceName ?? input.businessName),
+    renamed: data.renamed === true,
+  };
 }
 
 export const KNOWLEDGE_SECTIONS = Object.keys(SECTION_LABELS) as KnowledgeSection[];

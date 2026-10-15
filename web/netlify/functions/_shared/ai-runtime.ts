@@ -371,6 +371,8 @@ export async function processWorkspaceMessage(input: {
   // answered from the verified structured DB. No AI, no hallucination. Skipped
   // on human_review path and while onboarding is incomplete (no data to answer
   // from yet — falls through to the existing pipeline).
+  // Setup facts are ordinary knowledge items. They are retrieved on the path
+  // below even when this wizard is incomplete. Do not gate that retrieval.
   if (activeAgent !== "human_review") {
     try {
       const wizard = await getWizardStatus(input.workspaceId);

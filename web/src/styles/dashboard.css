@@ -32,6 +32,25 @@
   gap: 0.5rem;
 }
 
+.setup-form {
+  display: grid;
+  gap: 1rem;
+  max-width: 36rem;
+}
+
+.setup-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.setup-form__done {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border-default);

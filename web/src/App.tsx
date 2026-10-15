@@ -28,6 +28,7 @@ const ValidationPage = lazy(() => import("./pages/dashboard/ValidationPage").the
 const DeploymentPage = lazy(() => import("./pages/dashboard/DeploymentPage").then((m) => ({ default: m.DeploymentPage })));
 const LeadsPage = lazy(() => import("./pages/dashboard/LeadsPage").then((m) => ({ default: m.LeadsPage })));
 const SettingsPage = lazy(() => import("./pages/dashboard/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const SetupPage = lazy(() => import("./pages/dashboard/SetupPage").then((m) => ({ default: m.SetupPage })));
 const SystemHealthPage = lazy(() => import("./pages/dashboard/SystemHealthPage").then((m) => ({ default: m.SystemHealthPage })));
 const AdminHealthPage = lazy(() => import("./pages/dashboard/AdminHealthPage").then((m) => ({ default: m.AdminHealthPage })));
 
@@ -74,6 +75,7 @@ export default function App() {
                 <Route path="system-health" element={<SystemHealthPage />} />
                 <Route path="admin/health" element={<AdminHealthPage />} />
                 <Route path="settings" element={<SettingsPage />} />
+                <Route path="setup" element={<SetupPage />} />
               </Route>
             </Route>
 

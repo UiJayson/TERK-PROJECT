@@ -540,10 +540,44 @@ export function installMockApi() {
       let items = knowledgeItems;
       if (section) items = items.filter((k) => k.section === section);
       if (q) items = items.filter((k) => (k.title + k.content).toLowerCase().includes(q));
-      return json({ items });
+      return json({
+        items,
+        needsSetup: localStorage.getItem("harbor:needs-setup") === "1",
+      });
     }
     if (path === "/api/knowledge" && method === "POST") {
       const body = JSON.parse(String(init?.body ?? "{}")) as Json;
+      if (body.setup === true) {
+        const facts = [
+          ["Business name", String(body.businessName ?? ""), "company", "service"],
+          ["What the business does", String(body.description ?? ""), "company", "service"],
+          ["Opening hours", String(body.hours ?? ""), "company", "faq"],
+          ["Price", String(body.price ?? ""), "pricing", "pricing"],
+          ["Phone or WhatsApp", String(body.contact ?? ""), "company", "service"],
+        ] as const;
+        for (const [title, content, section, type] of facts) {
+          knowledgeItems.unshift({
+            id: `k_${Math.random().toString(36).slice(2, 8)}`,
+            section,
+            type,
+            tags: ["setup"],
+            title,
+            content,
+            imageUrl: null,
+            price: null,
+            currency: null,
+            stockStatus: null,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          } as unknown as (typeof knowledgeItems)[number]);
+        }
+        localStorage.removeItem("harbor:needs-setup");
+        return json({
+          items: knowledgeItems.slice(0, 5),
+          workspaceName: String(body.businessName ?? "Workspace"),
+          renamed: false,
+        });
+      }
       if (typeof body.path === "string") {
         sharedFiles[body.path] = String(body.content ?? "");
         return json({ ok: true });
