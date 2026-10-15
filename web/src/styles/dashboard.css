@@ -1117,6 +1117,7 @@
 }
 
 .conv-reply textarea {
+  box-sizing: border-box;
   width: 100%;
   border: 1px solid var(--border-default);
   border-radius: var(--input-radius);
