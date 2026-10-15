@@ -186,8 +186,8 @@ export function KnowledgeBasePage() {
   return (
     <div className="page-stack">
       <PageHeader
-        title="Knowledge Base"
-        description="Edit Company Brain files and knowledge entries your agents retrieve via keyword search."
+        title="What the assistant knows"
+        description="Facts and files the assistant can use when it replies."
         actions={
           view === "entries" && canManageKnowledge ? (
             <div className="kb-header-actions">

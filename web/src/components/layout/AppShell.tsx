@@ -1,18 +1,11 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { appNavItems, bottomNavItems } from "../../config/navigation";
+import { bottomNavItems, pageTitleForPath } from "../../config/navigation";
 import { NavIcon } from "../ui/NavIcon";
 import { Sidebar } from "./Sidebar";
 import { TopNav } from "./TopNav";
 
 const COLLAPSE_KEY = "aios_sidebar_collapsed";
-
-function titleForPath(pathname: string): string {
-  const match = appNavItems.find((item) =>
-    item.path === "/app" ? pathname === "/app" : pathname.startsWith(item.path),
-  );
-  return match?.label ?? "Dashboard";
-}
 
 export function AppShell() {
   const location = useLocation();
@@ -51,7 +44,7 @@ export function AppShell() {
       />
       <div className="app-shell__main">
         <TopNav
-          title={titleForPath(location.pathname)}
+          title={pageTitleForPath(location.pathname)}
           menuOpen={sidebarOpen}
           onMenuClick={() => setSidebarOpen((value) => !value)}
         />

@@ -49,10 +49,10 @@
 }
 
 .page-header__title {
-  font-size: clamp(1.45rem, 2vw, var(--text-2xl));
-  line-height: var(--leading-tight);
-  letter-spacing: -0.03em;
-  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-weight: 600;
 }
 
 .page-header__description {

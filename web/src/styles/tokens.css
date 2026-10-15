@@ -87,12 +87,12 @@
   --speed-base: 180ms;
   --speed-slow: 300ms;
 
-  /* Charts */
-  --chart-1: var(--blue-600);
-  --chart-2: var(--teal-500);
-  --chart-3: var(--blue-400);
-  --chart-4: var(--slate-800);
-  --chart-grid: var(--slate-200);
+  /* Charts use the same accent and ink as the rest of the shell. */
+  --chart-1: var(--accent);
+  --chart-2: var(--text-primary);
+  --chart-3: var(--text-secondary);
+  --chart-4: var(--border-strong);
+  --chart-grid: var(--border-default);
 
   /* Legacy aliases — older page styles reference --dash-*; keep them pointed
      at the semantic tokens above so every page reads from one system. */
@@ -150,7 +150,7 @@
     --card-shadow-hover: 0 2px 6px rgba(0, 0, 0, 0.35), 0 10px 24px rgba(0, 0, 0, 0.3);
     --modal-shadow: 0 8px 20px rgba(0, 0, 0, 0.4), 0 24px 60px rgba(0, 0, 0, 0.5);
 
-    --chart-4: #cbd5e1;
-    --chart-grid: #2a3752;
+    --chart-4: var(--border-strong);
+    --chart-grid: var(--border-default);
   }
 }

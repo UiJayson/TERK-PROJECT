@@ -77,8 +77,8 @@ export function SettingsPage() {
   return (
     <div className="page-stack">
       <PageHeader
-        title="Settings"
-        description="Manage your profile, workspace details, and notification preferences."
+        title="Account"
+        description="Your profile, workspace name, and notification preferences."
       />
 
       {error ? <ErrorBanner message={error} /> : null}

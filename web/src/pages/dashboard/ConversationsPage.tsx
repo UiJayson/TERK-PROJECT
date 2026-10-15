@@ -122,8 +122,8 @@ export function ConversationsPage() {
   return (
     <div className="page-stack conv-page">
       <PageHeader
-        title="Conversations"
-        description="Live threads from your AI runtime: routing, agents, and shared knowledge."
+        title="Chats"
+        description="Threads with your customers, including test messages."
         actions={
           <button type="button" className="agent-btn agent-btn--ghost" onClick={() => void load()}>
             Refresh
