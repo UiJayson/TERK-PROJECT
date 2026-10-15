@@ -26,6 +26,11 @@ jobs:
   checks:
     name: Typecheck, tests, security scan
     runs-on: ubuntu-latest
+    # pull_request tokens are contents-only by default. gitleaks lists the PR
+    # commits, which needs pull-requests: read. This is the same repo, not a fork.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
