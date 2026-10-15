@@ -18,7 +18,7 @@ import {
 } from "recharts";
 import { fetchAgents, updateAgent } from "../../api/agents";
 import { fetchChannelsStatus } from "../../api/channels";
-import { fetchKnowledgeItems } from "../../api/knowledge";
+import { fetchKnowledgeOverview } from "../../api/knowledge";
 import {
   fetchAnalyticsSummary,
   fetchConversations,
@@ -78,6 +78,7 @@ export function DashboardHome() {
   const [agents, setAgents] = useState<WorkspaceAgent[]>([]);
   const [conversations, setConversations] = useState<RuntimeConversation[]>([]);
   const [knowledgeCount, setKnowledgeCount] = useState(0);
+  const [needsSetup, setNeedsSetup] = useState(false);
   const [channels, setChannels] = useState({ whatsapp: false, instagram: false });
   const [togglingAgent, setTogglingAgent] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -92,14 +93,15 @@ export function DashboardHome() {
           fetchAnalyticsSummary(),
           fetchAgents(),
           fetchConversations(),
-          fetchKnowledgeItems(),
+          fetchKnowledgeOverview(),
           fetchChannelsStatus(),
         ]);
 
       setSummary(summaryData);
       setAgents(agentList);
       setConversations(conversationList);
-      setKnowledgeCount(knowledge.length);
+      setKnowledgeCount(knowledge.items.length);
+      setNeedsSetup(knowledge.needsSetup);
       setChannels({
         whatsapp: channelStatus.whatsapp.connected,
         instagram: channelStatus.instagram.connected,
@@ -215,6 +217,22 @@ export function DashboardHome() {
       />
 
       {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
+
+      {needsSetup ? (
+        <section className="dash-card" aria-label="Setup">
+          <div className="dash-card__header">
+            <div>
+              <h2 className="dash-card__title">Tell the assistant about your business</h2>
+              <p className="dash-card__crumb">
+                Name, what you do, hours, one price, and a phone number.
+              </p>
+            </div>
+          </div>
+          <Link to="/app/setup" className="btn-pill">
+            Answer five questions
+          </Link>
+        </section>
+      ) : null}
 
       {/* Row 1 — performance overview + quick actions */}
       <div className="dash-row dash-row--split">
@@ -353,7 +371,9 @@ export function DashboardHome() {
                 {derived.latest.preview.length > 48 ? "…" : ""}”
               </Link>
             ) : (
-              <Link to="/app/knowledge">Set up your Company Brain first</Link>
+              <Link to={needsSetup ? "/app/setup" : "/app/knowledge"}>
+                {needsSetup ? "Tell the assistant about your business" : "Set up your Company Brain first"}
+              </Link>
             )}
           </div>
         </section>
@@ -604,8 +624,10 @@ export function DashboardHome() {
             </div>
           </div>
           <ul className="checklist checklist--live">
-            <li className={knowledgeCount > 0 ? "is-done" : ""}>
-              <Link to="/app/knowledge">Add knowledge to your Company Brain</Link>
+            <li className={needsSetup ? "" : knowledgeCount > 0 ? "is-done" : ""}>
+              <Link to={needsSetup ? "/app/setup" : "/app/knowledge"}>
+                {needsSetup ? "Tell the assistant about your business" : "Add knowledge to your Company Brain"}
+              </Link>
             </li>
             <li className={agents.some((a) => a.enabled) ? "is-done" : ""}>
               <Link to="/app/agents">Activate at least one agent</Link>

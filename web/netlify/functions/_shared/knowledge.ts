@@ -42,7 +42,7 @@ export function extractKeywords(query: string): string[] {
   return [...new Set(words)];
 }
 
-function scoreItem(
+export function scoreItem(
   item: { title: string; content: string; tags: string[] | null },
   keywords: string[],
   phrase: string,

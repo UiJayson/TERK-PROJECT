@@ -58,6 +58,7 @@ const hiddenRouteTitles: NavItem[] = [
   { label: "Billing", path: "/app/billing", icon: "card" },
   { label: "System Health", path: "/app/system-health", icon: "spark" },
   { label: "Admin Health", path: "/app/admin/health", icon: "spark" },
+  { label: "Setup", path: "/app/setup", icon: "book" },
 ];
 
 /** Flat sidebar. An empty section label keeps the list from looking like an ops console. */

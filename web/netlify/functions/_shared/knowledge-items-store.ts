@@ -1,6 +1,6 @@
 import { createId } from "./auth-crypto.ts";
 import { bundledContent } from "./content-bundle.ts";
-import { setWorkspaceKnowledgeIds } from "./auth-store.ts";
+import { setWorkspaceKnowledgeIds, updateWorkspaceProfile } from "./auth-store.ts";
 import * as db from "./db.ts";
 import {
   KNOWLEDGE_SECTIONS,
@@ -12,6 +12,13 @@ import {
 import { isKnowledgeItemType, type KnowledgeItemType } from "./knowledge.ts";
 import { setKnowledgeFiles } from "./knowledge-store.ts";
 import { deleteEmbeddingsForItem, indexKnowledgeEntry } from "./embeddings.ts";
+import {
+  buildSetupItems,
+  isDefaultWorkspaceName,
+  itemFingerprint,
+  workspaceNeedsSetup,
+  type SetupAnswers,
+} from "./setup-knowledge.ts";
 
 function sectionToType(section: KnowledgeSection): KnowledgeItemType {
   const map: Record<KnowledgeSection, KnowledgeItemType> = {
@@ -110,6 +117,79 @@ async function persistAndCompile(workspaceId: string, items: KnowledgeItem[]) {
     items.map((item) => item.id),
   );
   return items;
+}
+
+function seedFingerprintSet(): Set<string> {
+  return new Set(seedFromBundle().map((item) => itemFingerprint(item)));
+}
+
+export function untouchedBundleSeed(): Array<{
+  section: KnowledgeItem["section"];
+  title: string;
+  content: string;
+}> {
+  return seedFromBundle().map(({ section, title, content }) => ({ section, title, content }));
+}
+
+export function currentWorkspaceNeedsSetup(
+  items: Array<{ section: string; title: string; content: string }>,
+): boolean {
+  return workspaceNeedsSetup(items, seedFingerprintSet());
+}
+
+/**
+ * Save the five setup answers as ordinary knowledge items.
+ * Untouched bundle seed rows are removed so they cannot outrank the owner's
+ * hours, price, or phone number. Facts the owner already wrote stay.
+ */
+export async function saveSetupKnowledge(
+  workspaceId: string,
+  answers: SetupAnswers,
+  currentWorkspaceName: string,
+): Promise<{ items: KnowledgeItem[]; workspaceName: string; renamed: boolean }> {
+  const existing = await db.getKnowledgeItems(workspaceId);
+  const createdAt = new Date().toISOString();
+  const drafts = buildSetupItems(answers, createdAt);
+  const created: KnowledgeItem[] = drafts.map((draft) => ({
+    id: createId("know"),
+    section: draft.section,
+    type: draft.type,
+    tags: draft.tags,
+    title: draft.title,
+    content: draft.content,
+    price: draft.price,
+    currency: null,
+    stockStatus: null,
+    createdAt: draft.createdAt,
+    updatedAt: draft.updatedAt,
+  }));
+
+  const seeds = seedFingerprintSet();
+  const removed = existing.filter(
+    (item) => seeds.has(itemFingerprint(item)) || item.tags.includes("setup"),
+  );
+  const removedIds = new Set(removed.map((item) => item.id));
+  const kept = existing.filter((item) => !removedIds.has(item.id));
+
+  for (const item of removed) {
+    await deleteEmbeddingsForItem(workspaceId, item.id).catch(() => undefined);
+  }
+
+  const items = [...kept, ...created];
+  await persistAndCompile(workspaceId, items);
+  for (const item of created) {
+    await indexItemSafe(workspaceId, item);
+  }
+
+  let workspaceName = currentWorkspaceName;
+  let renamed = false;
+  if (isDefaultWorkspaceName(currentWorkspaceName)) {
+    workspaceName = answers.businessName.trim();
+    await updateWorkspaceProfile(workspaceId, { name: workspaceName });
+    renamed = workspaceName !== currentWorkspaceName;
+  }
+
+  return { items: created, workspaceName, renamed };
 }
 
 export async function listKnowledgeItems(workspaceId: string): Promise<KnowledgeItem[]> {

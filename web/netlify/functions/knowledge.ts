@@ -4,8 +4,10 @@ import { withObservability } from "./_shared/observability.ts";
 import { jsonResponse, optionsResponse, requireAuthWithWorkspaceAccess, withRole } from "./_shared/auth-http.ts";
 import {
   createKnowledgeItem,
+  currentWorkspaceNeedsSetup,
   deleteKnowledgeItem,
   listKnowledgeItems,
+  saveSetupKnowledge,
   searchKnowledgeItems,
   updateKnowledgeItem,
 } from "./_shared/knowledge-items-store.ts";
@@ -70,7 +72,10 @@ async function handler(req: Request, context: Context) {
         items = searchKnowledgeItems(items, query);
       }
 
-      return jsonResponse({ items });
+      return jsonResponse({
+        items,
+        needsSetup: currentWorkspaceNeedsSetup(items),
+      });
     }
 
     if (req.method === "POST" && !itemId) {
@@ -85,10 +90,33 @@ async function handler(req: Request, context: Context) {
         type?: string;
         tags?: string | string[];
         imageUrl?: string | null;
-        price?: number | null;
+        price?: number | string | null;
         currency?: string | null;
         stockStatus?: string | null;
+        setup?: boolean;
+        businessName?: string;
+        description?: string;
+        hours?: string;
+        contact?: string;
       };
+
+      if (body.setup === true) {
+        const businessName = sanitizeText(String(body.businessName ?? ""), 200);
+        const description = sanitizeText(String(body.description ?? ""), 2000);
+        const hours = sanitizeText(String(body.hours ?? ""), 500);
+        const price = sanitizeText(String(body.price ?? ""), 200);
+        const contact = sanitizeText(String(body.contact ?? ""), 80);
+        if (!businessName || !description || !hours || !price || !contact) {
+          return jsonResponse({ error: "Answer all five questions." }, { status: 400 });
+        }
+
+        const saved = await saveSetupKnowledge(
+          workspaceId,
+          { businessName, description, hours, price, contact },
+          auth.workspace.name,
+        );
+        return jsonResponse(saved, { status: 201 });
+      }
 
       if (body.path !== undefined) {
         if (!isCoreSharedFile(body.path)) {
@@ -116,7 +144,7 @@ async function handler(req: Request, context: Context) {
         title: sanitizeText(body.title, 500),
         content: sanitizeText(body.content),
         imageUrl: body.imageUrl ?? null,
-        price: body.price ?? null,
+        price: typeof body.price === "number" ? body.price : null,
         currency: body.currency ?? null,
         stockStatus: body.stockStatus ?? null,
       });
