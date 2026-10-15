@@ -51,7 +51,8 @@ async function handler(req: Request, context: Context) {
       mode: result.mode,
       routing_reason: result.routing_reason,
       intent: result.intent,
-      conversation_id: result.conversation?.id,
+      conversation_id: result.conversation?.id ?? body.conversation_id,
+      escalated: result.escalated === true,
       state: result.state,
     });
   } catch (error) {

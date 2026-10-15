@@ -16,7 +16,7 @@ export type Sentiment = "positive" | "neutral" | "negative";
 
 export interface ConversationMessage {
   id: string;
-  role: "customer" | "agent" | "system";
+  role: "customer" | "agent" | "system" | "staff";
   agent?: ConversationAgent;
   content: string;
   sentAt: string;

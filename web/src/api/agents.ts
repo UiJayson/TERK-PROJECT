@@ -48,6 +48,7 @@ export async function testAgent(
   handoff: unknown;
   routing_reason?: string;
   conversation_id?: string;
+  escalated?: boolean;
 }> {
   const response = await fetch(`/api/agents/${id}/test`, {
     method: "POST",
@@ -82,5 +83,6 @@ export async function testAgent(
       typeof data.routing_reason === "string" ? data.routing_reason : undefined,
     conversation_id:
       typeof data.conversation_id === "string" ? data.conversation_id : undefined,
+    escalated: data.escalated === true,
   };
 }

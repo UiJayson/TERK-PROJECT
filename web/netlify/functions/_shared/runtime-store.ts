@@ -22,7 +22,7 @@ export interface MessageHandoffMeta {
 
 export interface RuntimeMessage {
   id: string;
-  role: "customer" | "agent" | "system";
+  role: "customer" | "agent" | "system" | "staff";
   agent?: AgentRole;
   content: string;
   sentAt: string;
@@ -356,6 +356,54 @@ export async function appendConversationTurn(input: {
   invalidateWorkspaceCaches(input.workspaceId);
 
   return conversation;
+}
+
+/** Owner reply. Marks the thread escalated so the existing hold skips the model. */
+export async function appendStaffReply(input: {
+  workspaceId: string;
+  conversationId: string;
+  content: string;
+}): Promise<RuntimeMessage | null> {
+  const conversation = await db.getConversationById(input.workspaceId, input.conversationId);
+  if (!conversation) return null;
+
+  const now = new Date().toISOString();
+  const message: RuntimeMessage = {
+    id: createId("msg"),
+    role: "staff",
+    content: input.content,
+    sentAt: now,
+  };
+
+  conversation.messages.push(message);
+  conversation.preview = input.content.slice(0, 120);
+  conversation.updatedAt = now;
+  conversation.unread = false;
+  conversation.conversationStatus = "escalated";
+
+  await db.saveConversation(conversation);
+  await db.saveMessage({
+    id: message.id,
+    conversationId: conversation.id,
+    workspaceId: conversation.workspaceId,
+    role: message.role,
+    content: message.content,
+    timestamp: message.sentAt,
+  });
+  invalidateWorkspaceCaches(input.workspaceId);
+  return message;
+}
+
+/** Clears the escalation hold so the next customer message can use the model again. */
+export async function resumeAssistant(
+  workspaceId: string,
+  conversationId: string,
+): Promise<boolean> {
+  const conversation = await db.getConversationById(workspaceId, conversationId);
+  if (!conversation) return false;
+  await db.setConversationStatus(workspaceId, conversationId, "open");
+  invalidateWorkspaceCaches(workspaceId);
+  return true;
 }
 
 export async function getAnalyticsSummary(workspaceId: string) {
