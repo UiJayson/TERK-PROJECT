@@ -14,6 +14,7 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { PageHeader } from "../../components/ui/PageHeader";
 
 import { usePermissions } from "../../auth/usePermissions";
+import { showExtraAgentTabs } from "../../config/navigation";
 
 export function AgentsPage() {
   const { canManageAgents } = usePermissions();
@@ -24,6 +25,7 @@ export function AgentsPage() {
   const [editing, setEditing] = useState<WorkspaceAgent | null>(null);
   const [testing, setTesting] = useState<WorkspaceAgent | null>(null);
   const [tab, setTab] = useState<"agents" | "catalog" | "marketing" | "bi" | "workflows">("agents");
+  const visibleTab = showExtraAgentTabs ? tab : "agents";
 
   const loadAgents = useCallback(async () => {
     setError("");
@@ -79,7 +81,7 @@ export function AgentsPage() {
 
       {error ? <ErrorBanner message={error} onRetry={() => void loadAgents()} /> : null}
 
-      <div className="kb-header-actions">
+      {showExtraAgentTabs ? <div className="kb-header-actions">
         <button
           type="button"
           className={`agent-btn ${tab === "agents" ? "agent-btn--primary" : "agent-btn--ghost"}`}
@@ -115,15 +117,15 @@ export function AgentsPage() {
         >
           Workflows
         </button>
-      </div>
+      </div> : null}
 
-      {tab === "workflows" ? (
+      {visibleTab === "workflows" ? (
         <WorkflowsPanel readOnly={!canManageAgents} />
-      ) : tab === "bi" ? (
+      ) : visibleTab === "bi" ? (
         <BIPanel readOnly={!canManageAgents} />
-      ) : tab === "marketing" ? (
+      ) : visibleTab === "marketing" ? (
         <MarketingPanel readOnly={!canManageAgents} />
-      ) : tab === "catalog" ? (
+      ) : visibleTab === "catalog" ? (
         <ProductCatalogPanel readOnly={!canManageAgents} />
       ) : loading ? (
         <LoadingState label="Loading agents…" />

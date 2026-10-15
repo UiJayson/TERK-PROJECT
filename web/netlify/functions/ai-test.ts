@@ -1,5 +1,4 @@
 import type { Config, Context } from "@netlify/functions";
-import { isProduction } from "./_shared/config.ts";
 import { isAdminAuthorized } from "./_shared/admin-auth.ts";
 import {
   AnthropicProvider,
@@ -9,6 +8,17 @@ import { OpenAIProvider } from "./_shared/ai-providers/openai-provider.ts";
 import { resolveChatModel } from "./_shared/ai-providers/pricing.ts";
 import { AIEngineError, isServiceUnavailableError } from "./_shared/ai-engine.ts";
 
+/** Netlify deploy contexts. Local `netlify dev` uses CONTEXT=dev and is exempt. */
+function isLocalDev(): boolean {
+  if (process.env.NETLIFY_DEV === "true") return true;
+  const context = (process.env.CONTEXT ?? "").toLowerCase();
+  if (context === "production" || context === "deploy-preview" || context === "branch-deploy") {
+    return false;
+  }
+  if (context === "dev") return true;
+  return (process.env.NODE_ENV ?? "development") !== "production";
+}
+
 const TEST_PROMPT = "Say 'I am Claude, running on Anthropic.'";
 const DISPLAY_MODEL = "claude-3-5-sonnet";
 
@@ -17,9 +27,18 @@ async function handler(_req: Request, _context: Context) {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
 
-  // This endpoint spends real AI credits — never leave it open in production.
-  if (isProduction() && !isAdminAuthorized(_req)) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  // Spends real AI credits. Open only for local dev; every deployed context
+  // needs a matching ADMIN_TOKEN before any provider call.
+  if (!isLocalDev()) {
+    let authorized = false;
+    try {
+      authorized = isAdminAuthorized(_req);
+    } catch {
+      authorized = false;
+    }
+    if (!authorized) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
   }
 
   const model = resolveChatModel("anthropic");

@@ -1,6 +1,6 @@
 import { NavLink, Link } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
-import { navSections } from "../../config/navigation";
+import { hiddenNavPaths, navSections } from "../../config/navigation";
 import { NavIcon } from "../ui/NavIcon";
 
 interface SidebarProps {
@@ -29,7 +29,8 @@ export function Sidebar({
     }))
     .filter((section) => section.items.length > 0);
 
-  const showUpgrade = role === "owner" || role === "admin";
+  const showUpgrade =
+    (role === "owner" || role === "admin") && !hiddenNavPaths.has("/app/billing");
 
   return (
     <>
