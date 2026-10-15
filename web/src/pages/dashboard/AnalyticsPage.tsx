@@ -87,7 +87,6 @@ const emptySummary: AnalyticsSummary = {
   channelMix: [],
   responseTrend: [],
   leadConversion: 0,
-  salesInfluenced: 0,
   mostActiveAgent: "reception",
   mostActiveAgentShare: 0,
   agentActivity: [
@@ -189,11 +188,6 @@ export function AnalyticsPage() {
               label="Lead conversion"
               value={`${summary.leadConversion}%`}
               hint={`${summary.leadsCount} leads created`}
-            />
-            <KpiCard
-              label="Sales influenced"
-              value={formatCurrency(summary.salesInfluenced)}
-              hint="Pipeline touched by Sales agent"
             />
             <KpiCard
               label="AI provider"

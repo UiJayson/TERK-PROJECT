@@ -77,7 +77,6 @@ export interface AnalyticsSummary {
   channelMix: Array<{ channel: string; value: number }>;
   responseTrend: Array<{ week: string; rate: number }>;
   leadConversion: number;
-  salesInfluenced: number;
   mostActiveAgent: string;
   mostActiveAgentShare: number;
   agentActivity: Array<{ agent: string; conversations: number; share: number }>;

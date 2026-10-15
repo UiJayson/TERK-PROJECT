@@ -60,7 +60,11 @@ export async function fetchAdminHealth(): Promise<{
     error?: string;
   };
   if (!response.ok || !data.dashboard) {
-    throw new Error(data.error ?? "Could not load admin health");
+    const error = new Error(data.error ?? "Could not load admin health") as Error & {
+      status?: number;
+    };
+    error.status = response.status;
+    throw error;
   }
   return {
     dashboard: data.dashboard,
