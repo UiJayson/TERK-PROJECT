@@ -924,6 +924,8 @@
 
 .conv-list-item__name {
   display: block;
+  min-width: 0;
+  flex: 1;
   font-weight: 650;
   font-size: 0.95rem;
   overflow: hidden;
@@ -1000,10 +1002,46 @@
 .conv-detail__header {
   display: flex;
   justify-content: space-between;
-  gap: 1rem;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
   padding: 1rem 1.2rem;
   border-bottom: 1px solid var(--dash-line);
+}
+
+.handover {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.6rem;
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+@media (max-width: 520px) {
+  .handover {
+    flex-basis: 100%;
+  }
+}
+
+.handover__label {
+  color: var(--text-faint);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.handover__label.is-active {
+  color: var(--text-primary);
+}
+
+.conv-waiting {
+  flex-shrink: 0;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--warning-light);
+  color: var(--warning-strong);
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
 .conv-detail__name {

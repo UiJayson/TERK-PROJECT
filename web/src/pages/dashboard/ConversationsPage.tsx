@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { usePermissions } from "../../auth/usePermissions";
 import {
   fetchConversationsPage,
+  notifyWaitingChatsChanged,
+  pauseAssistant,
   replyToConversation,
   resolveConversation,
   resumeAssistant,
@@ -81,9 +83,25 @@ export function ConversationsPage() {
     try {
       await replyToConversation(selected.id, message);
       setDraft("");
+      notifyWaitingChatsChanged();
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send reply");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePause() {
+    if (!selected || !canWriteConversations) return;
+    setBusy(true);
+    setError("");
+    try {
+      await pauseAssistant(selected.id);
+      notifyWaitingChatsChanged();
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not take over this chat");
     } finally {
       setBusy(false);
     }
@@ -95,6 +113,7 @@ export function ConversationsPage() {
     setError("");
     try {
       await resumeAssistant(selected.id);
+      notifyWaitingChatsChanged();
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not turn the assistant back on");
@@ -109,6 +128,7 @@ export function ConversationsPage() {
     setError("");
     try {
       await resolveConversation(selected.id);
+      notifyWaitingChatsChanged();
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not resolve conversation");
@@ -129,15 +149,7 @@ export function ConversationsPage() {
       {loading ? (
         <LoadingState label="Loading chats…" />
       ) : items.length === 0 ? (
-        <EmptyState
-          title="No chats yet"
-          description="Send a message from Home. The reply is saved here."
-          action={
-            <Link to="/app" className="btn-pill">
-              Try the assistant
-            </Link>
-          }
-        />
+        <EmptyState title="Try the assistant on Home." />
       ) : (
         <div className="conv-layout">
           <aside className="conv-layout__list" aria-label="Chats">
@@ -155,6 +167,7 @@ export function ConversationsPage() {
               busy={busy}
               onDraftChange={setDraft}
               onSend={(event) => void handleSend(event)}
+              onPause={canWriteConversations ? () => void handlePause() : undefined}
               onResume={canWriteConversations ? () => void handleResume() : undefined}
               onResolve={canWriteConversations ? () => void handleResolve() : undefined}
             />

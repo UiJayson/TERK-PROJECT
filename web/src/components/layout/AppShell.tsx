@@ -4,11 +4,13 @@ import { bottomNavItems, pageTitleForPath } from "../../config/navigation";
 import { NavIcon } from "../ui/NavIcon";
 import { Sidebar } from "./Sidebar";
 import { TopNav } from "./TopNav";
+import { useWaitingChats } from "./useWaitingChats";
 
 const COLLAPSE_KEY = "aios_sidebar_collapsed";
 
 export function AppShell() {
   const location = useLocation();
+  const waitingChats = useWaitingChats();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(
     () => localStorage.getItem(COLLAPSE_KEY) === "1",
@@ -38,6 +40,7 @@ export function AppShell() {
       <Sidebar
         open={sidebarOpen}
         collapsed={collapsed}
+        waitingChats={waitingChats}
         onNavigate={() => setSidebarOpen(false)}
         onClose={() => setSidebarOpen(false)}
         onToggleCollapse={toggleCollapse}
@@ -66,7 +69,14 @@ export function AppShell() {
             }
           >
             <NavIcon name={item.icon} />
-            <span>{item.label}</span>
+            <span>
+              {item.label}
+              {item.path === "/app/conversations" && waitingChats > 0 ? (
+                <span className="bottom-nav__count" aria-label={`${waitingChats} waiting on you`}>
+                  {waitingChats}
+                </span>
+              ) : null}
+            </span>
           </NavLink>
         ))}
       </nav>

@@ -149,8 +149,16 @@ export async function replyToConversation(conversationId: string, message: strin
   });
 }
 
+export async function pauseAssistant(conversationId: string): Promise<void> {
+  await request(`/api/conversations/${conversationId}/pause`, { method: "POST" });
+}
+
 export async function resumeAssistant(conversationId: string): Promise<void> {
   await request(`/api/conversations/${conversationId}/resume`, { method: "POST" });
+}
+
+export function notifyWaitingChatsChanged(): void {
+  window.dispatchEvent(new Event("harbor:waiting-chats"));
 }
 
 export async function fetchLeadsPage(

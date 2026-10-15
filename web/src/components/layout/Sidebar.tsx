@@ -6,6 +6,7 @@ import { NavIcon } from "../ui/NavIcon";
 interface SidebarProps {
   open: boolean;
   collapsed: boolean;
+  waitingChats?: number;
   onNavigate: () => void;
   onClose: () => void;
   onToggleCollapse: () => void;
@@ -14,6 +15,7 @@ interface SidebarProps {
 export function Sidebar({
   open,
   collapsed,
+  waitingChats = 0,
   onNavigate,
   onClose,
   onToggleCollapse,
@@ -82,6 +84,11 @@ export function Sidebar({
                 >
                   <NavIcon name={item.icon} />
                   <span>{item.label}</span>
+                  {item.path === "/app/conversations" && waitingChats > 0 ? (
+                    <span className="sidebar__badge" aria-label={`${waitingChats} waiting on you`}>
+                      {waitingChats}
+                    </span>
+                  ) : null}
                 </NavLink>
               ))}
             </div>

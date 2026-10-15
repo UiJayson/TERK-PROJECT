@@ -9,6 +9,7 @@ interface ConversationDetailProps {
   busy?: boolean;
   onDraftChange: (value: string) => void;
   onSend: (event: FormEvent) => void;
+  onPause?: () => void;
   onResume?: () => void;
   onResolve?: () => void;
 }
@@ -27,6 +28,7 @@ export function ConversationDetail({
   busy,
   onDraftChange,
   onSend,
+  onPause,
   onResume,
   onResolve,
 }: ConversationDetailProps) {
@@ -46,10 +48,24 @@ export function ConversationDetail({
   return (
     <section className="conv-detail">
       <header className="conv-detail__header">
-        <div>
-          <h2 className="conv-detail__name">{conversation.customer.name}</h2>
-          {paused ? <p className="conv-hold">The assistant is paused.</p> : null}
-        </div>
+        <h2 className="conv-detail__name">{conversation.customer.name}</h2>
+        {canReply ? (
+          <div className="handover">
+            <span className={`handover__label ${paused ? "" : "is-active"}`}>Assistant is replying</span>
+            <button
+              type="button"
+              role="switch"
+              className="switch"
+              aria-checked={!paused}
+              aria-label={paused ? "You're replying" : "Assistant is replying"}
+              disabled={busy}
+              onClick={() => (paused ? onResume?.() : onPause?.())}
+            />
+            <span className={`handover__label ${paused ? "is-active" : ""}`}>You're replying</span>
+          </div>
+        ) : (
+          <p className="conv-hold">{paused ? "You're replying" : "Assistant is replying"}</p>
+        )}
       </header>
 
       <div className="conv-thread">
@@ -85,11 +101,6 @@ export function ConversationDetail({
             <button className="btn-pill" type="submit" disabled={busy || !draft.trim()}>
               {busy ? "Sending…" : "Send"}
             </button>
-            {paused && onResume ? (
-              <button className="btn-pill btn-pill--outline" type="button" onClick={onResume} disabled={busy}>
-                Let the assistant reply again
-              </button>
-            ) : null}
             {onResolve ? (
               <button className="btn-pill btn-pill--ghost" type="button" onClick={onResolve} disabled={busy}>
                 Mark resolved

@@ -213,8 +213,7 @@ export function KnowledgeBasePage() {
         <LoadingState label="Loading facts…" />
       ) : items.length === 0 ? (
         <EmptyState
-          title="No facts yet"
-          description="Add a fact, or upload a PDF or text file."
+          title="Add what the assistant should know."
           action={
             canManageKnowledge ? (
               <button type="button" className="btn-pill" onClick={startCreate}>

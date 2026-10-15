@@ -76,6 +76,19 @@ async function handler(req: Request, context: Context) {
     return jsonResponse({ ok: true, message: saved, status: "escalated" });
   }
 
+  if (req.method === "POST" && conversationId && action === "pause") {
+    const denied = withRole(auth, ["owner", "admin"]);
+    if (denied) return denied;
+
+    const existing = await db.getConversationById(auth.workspace.id, conversationId);
+    if (!existing) {
+      return jsonResponse({ error: "Conversation not found." }, { status: 404 });
+    }
+    await db.setConversationStatus(auth.workspace.id, conversationId, "escalated");
+    invalidateWorkspaceCaches(auth.workspace.id);
+    return jsonResponse({ ok: true, conversationId, status: "escalated" });
+  }
+
   if (req.method === "POST" && conversationId && action === "resume") {
     const denied = withRole(auth, ["owner", "admin"]);
     if (denied) return denied;
