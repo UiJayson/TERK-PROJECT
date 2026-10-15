@@ -1319,6 +1319,7 @@
 .kb-item__footer {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.75rem;
   align-items: flex-start;
 }
@@ -1338,6 +1339,7 @@
 
 .kb-item__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
 }
 

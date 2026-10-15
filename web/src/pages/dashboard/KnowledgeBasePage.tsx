@@ -1,144 +1,111 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   createKnowledgeItem,
   deleteKnowledgeItem,
   fetchKnowledgeItems,
-  KNOWLEDGE_ITEM_TYPES,
-  KNOWLEDGE_SECTIONS,
-  KNOWLEDGE_TYPE_LABELS,
-  searchKnowledgeSemantic,
-  SECTION_LABELS,
-  type KnowledgeItemType,
-  type KnowledgeSearchResult,
   updateKnowledgeItem,
   uploadKnowledgeDocument,
   type KnowledgeItem,
-  type KnowledgeSection,
 } from "../../api/knowledge";
-import { KnowledgeItemModal } from "../../components/knowledge/KnowledgeItemModal";
-import { CompanyBrainEditor } from "../../components/knowledge/CompanyBrainEditor";
+import { usePermissions } from "../../auth/usePermissions";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { PageHeader } from "../../components/ui/PageHeader";
 
-type SectionFilter = KnowledgeSection | "all";
-type KnowledgeView = "brain" | "entries";
-
-function formatDate(value: string): string {
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(value));
-  } catch {
-    return value;
-  }
+interface FactDraft {
+  id: string | null;
+  title: string;
+  content: string;
 }
 
-import { usePermissions } from "../../auth/usePermissions";
+function titleFromFilename(name: string): string {
+  const base = name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+  return base || name;
+}
 
 export function KnowledgeBasePage() {
   const { canManageKnowledge, canDeleteKnowledge } = usePermissions();
-  const [view, setView] = useState<KnowledgeView>("brain");
   const [items, setItems] = useState<KnowledgeItem[]>([]);
-  const [section, setSection] = useState<SectionFilter>("all");
-  const [query, setQuery] = useState("");
-  const [semanticQuery, setSemanticQuery] = useState("");
-  const [semanticResults, setSemanticResults] = useState<KnowledgeSearchResult[]>([]);
-  const [semanticLoading, setSemanticLoading] = useState(false);
-  const [semanticError, setSemanticError] = useState("");
-  const [indexStatus, setIndexStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [editing, setEditing] = useState<KnowledgeItem | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [uploadTitle, setUploadTitle] = useState("");
-  const [uploadType, setUploadType] = useState<KnowledgeItemType>("document");
-  const [uploadTags, setUploadTags] = useState("");
-  const [showUploadForm, setShowUploadForm] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [draft, setDraft] = useState<FactDraft | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadItems = useCallback(async () => {
     setError("");
     try {
-      const next = await fetchKnowledgeItems({
-        section,
-        q: query,
-      });
-      setItems(next);
+      setItems(await fetchKnowledgeItems());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load knowledge");
+      setError(err instanceof Error ? err.message : "Could not load facts");
     } finally {
       setLoading(false);
     }
-  }, [section, query]);
+  }, []);
 
   useEffect(() => {
-    if (view !== "entries") return;
-    setLoading(true);
-    const timer = window.setTimeout(() => {
-      void loadItems();
-    }, query ? 250 : 0);
-    return () => window.clearTimeout(timer);
-  }, [loadItems, query, view]);
+    void loadItems();
+  }, [loadItems]);
 
-  useEffect(() => {
-    if (view !== "entries") return;
-    const trimmed = semanticQuery.trim();
-    if (!trimmed) {
-      setSemanticResults([]);
-      setSemanticError("");
+  function startCreate() {
+    setNotice("");
+    setDraft({ id: null, title: "", content: "" });
+  }
+
+  function startEdit(item: KnowledgeItem) {
+    setNotice("");
+    setDraft({ id: item.id, title: item.title, content: item.content });
+  }
+
+  async function handleSave(event: FormEvent) {
+    event.preventDefault();
+    if (!draft || !canManageKnowledge) return;
+    const title = draft.title.trim();
+    const content = draft.content.trim();
+    if (!title || !content) {
+      setError("A fact needs a title and the text the assistant can say.");
       return;
     }
 
-    setSemanticLoading(true);
-    setSemanticError("");
-    const timer = window.setTimeout(() => {
-      void searchKnowledgeSemantic(trimmed)
-        .then(setSemanticResults)
-        .catch((err) => {
-          setSemanticError(err instanceof Error ? err.message : "Semantic search failed");
-          setSemanticResults([]);
-        })
-        .finally(() => setSemanticLoading(false));
-    }, 350);
-
-    return () => window.clearTimeout(timer);
-  }, [semanticQuery, view]);
-
-  async function handleSave(input: {
-    section: KnowledgeSection;
-    type: KnowledgeItemType;
-    tags: string;
-    title: string;
-    content: string;
-  }) {
     setBusy(true);
     setError("");
     try {
-      if (editing) {
-        await updateKnowledgeItem(editing.id, input);
+      if (draft.id) {
+        await updateKnowledgeItem(draft.id, { title, content });
       } else {
-        await createKnowledgeItem(input);
+        await createKnowledgeItem({
+          section: "company",
+          type: "faq",
+          title,
+          content,
+        });
       }
+      setDraft(null);
+      setNotice(draft.id ? "Fact updated." : "Fact added.");
       await loadItems();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save fact");
     } finally {
       setBusy(false);
     }
   }
 
   async function handleDelete(item: KnowledgeItem) {
-    const confirmed = window.confirm(`Delete “${item.title}”? Agents will stop using this entry.`);
+    if (!canDeleteKnowledge) return;
+    const confirmed = window.confirm(`Delete “${item.title}”? The assistant will stop using it.`);
     if (!confirmed) return;
 
     setBusy(true);
     setError("");
     try {
       await deleteKnowledgeItem(item.id);
+      if (draft?.id === item.id) setDraft(null);
+      setNotice("Fact deleted.");
       await loadItems();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete item");
+      setError(err instanceof Error ? err.message : "Could not delete fact");
     } finally {
       setBusy(false);
     }
@@ -146,97 +113,50 @@ export function KnowledgeBasePage() {
 
   async function handleUpload(fileList: FileList | null) {
     const file = fileList?.[0];
-    if (!file) return;
-
-    if (!uploadTitle.trim()) {
-      setError("Title is required for document uploads.");
-      return;
-    }
+    if (!file || !canManageKnowledge) return;
 
     setBusy(true);
-    setIndexStatus("Uploading & indexing…");
     setError("");
+    setNotice("");
     try {
-      const { item, chunksIndexed } = await uploadKnowledgeDocument(file, {
-        title: uploadTitle.trim(),
-        type: uploadType,
-        tags: uploadTags,
+      const { item } = await uploadKnowledgeDocument(file, {
+        title: titleFromFilename(file.name),
+        type: "document",
+        tags: "",
       });
-      setSection("documents");
-      setShowUploadForm(false);
-      setUploadTitle("");
-      setUploadTags("");
-      setIndexStatus(`Indexed ${chunksIndexed} chunk${chunksIndexed === 1 ? "" : "s"} for “${item.title}”`);
-      window.setTimeout(() => setIndexStatus(""), 4000);
+      setNotice(`Added “${item.title}”.`);
       await loadItems();
     } catch (err) {
-      setIndexStatus("");
-      setError(err instanceof Error ? err.message : "Upload failed");
+      setError(err instanceof Error ? err.message : "Could not add that document");
     } finally {
       setBusy(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const defaultSection: KnowledgeSection =
-    section === "all" ? "company" : section;
-
   return (
     <div className="page-stack">
       <PageHeader
         title="What the assistant knows"
-        description="Facts and files the assistant can use when it replies."
+        description="Facts the assistant is allowed to say."
         actions={
-          view === "entries" && canManageKnowledge ? (
+          canManageKnowledge ? (
             <div className="kb-header-actions">
-              <button
-                type="button"
-                className="agent-btn agent-btn--ghost"
-                onClick={() => setShowUploadForm((open) => !open)}
-                disabled={busy}
-              >
-                {busy && indexStatus ? "Indexing…" : "Upload PDF / DOCX / TXT"}
+              <button type="button" className="btn-pill" onClick={startCreate} disabled={busy}>
+                Add a fact
               </button>
               <button
                 type="button"
-                className="agent-btn agent-btn--primary"
-                onClick={() => {
-                  setEditing(null);
-                  setCreating(true);
-                }}
+                className="btn-pill btn-pill--outline"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={busy}
               >
-                Create entry
+                {busy ? "Working…" : "Add a document"}
               </button>
             </div>
           ) : null
         }
       />
-
-      <section className="kb-view-tabs" role="tablist" aria-label="Knowledge views">
-        <button
-          type="button"
-          role="tab"
-          className={`kb-section-tab ${view === "brain" ? "is-active" : ""}`}
-          onClick={() => setView("brain")}
-        >
-          Company Brain
-        </button>
-        <button
-          type="button"
-          role="tab"
-          className={`kb-section-tab ${view === "entries" ? "is-active" : ""}`}
-          onClick={() => setView("entries")}
-        >
-          Entries & documents
-        </button>
-      </section>
-
-      {view === "brain" ? (
-        <CompanyBrainEditor readOnly={!canManageKnowledge} />
-      ) : (
-        <>
 
       <input
         ref={fileInputRef}
@@ -246,219 +166,103 @@ export function KnowledgeBasePage() {
         onChange={(event) => void handleUpload(event.target.files)}
       />
 
-      {indexStatus ? <p className="kb-index-status">{indexStatus}</p> : null}
+      {error ? <ErrorBanner message={error} onRetry={() => void loadItems()} /> : null}
+      {notice ? <p className="auth-form__success">{notice}</p> : null}
 
-      {showUploadForm ? (
-        <section className="card kb-upload-form">
-          <h2 className="kb-semantic-search__title">Upload document</h2>
+      {draft ? (
+        <form className="card setup-form" onSubmit={(event) => void handleSave(event)}>
           <label className="kb-field">
             Title
             <input
-              value={uploadTitle}
-              onChange={(event) => setUploadTitle(event.target.value)}
+              value={draft.title}
+              onChange={(event) => setDraft({ ...draft, title: event.target.value })}
               required
-              placeholder="Document title"
+              maxLength={500}
+              disabled={busy}
+              autoFocus
             />
           </label>
           <label className="kb-field">
-            Type
-            <select
-              value={uploadType}
-              onChange={(event) => setUploadType(event.target.value as KnowledgeItemType)}
+            Fact
+            <textarea
+              value={draft.content}
+              onChange={(event) => setDraft({ ...draft, content: event.target.value })}
               required
+              maxLength={10000}
+              rows={4}
+              disabled={busy}
+            />
+          </label>
+          <div className="setup-form__actions">
+            <button className="btn-pill" type="submit" disabled={busy}>
+              {busy ? "Saving…" : "Save"}
+            </button>
+            <button
+              className="btn-pill btn-pill--outline"
+              type="button"
+              onClick={() => setDraft(null)}
+              disabled={busy}
             >
-              {KNOWLEDGE_ITEM_TYPES.map((value) => (
-                <option key={value} value={value}>
-                  {KNOWLEDGE_TYPE_LABELS[value]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="kb-field">
-            Tags (comma-separated)
-            <input
-              value={uploadTags}
-              onChange={(event) => setUploadTags(event.target.value)}
-              placeholder="policy, handbook"
-            />
-          </label>
-          <button
-            type="button"
-            className="agent-btn agent-btn--primary"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={busy || !uploadTitle.trim()}
-          >
-            Choose file & upload
-          </button>
-        </section>
+              Cancel
+            </button>
+          </div>
+        </form>
       ) : null}
 
-      <section className="kb-semantic-search card">
-        <header className="kb-semantic-search__header">
-          <div>
-            <h2 className="kb-semantic-search__title">Test Search</h2>
-            <p className="kb-semantic-search__hint">
-              Type a customer question to see keyword-retrieved items with relevance scores.
-            </p>
-          </div>
-        </header>
-        <label className="kb-search kb-semantic-search__input">
-          <span className="sr-only">Semantic search query</span>
-          <input
-            value={semanticQuery}
-            onChange={(event) => setSemanticQuery(event.target.value)}
-            placeholder="e.g. What is the hot desk price?"
-          />
-        </label>
-        {semanticLoading ? <LoadingState label="Searching knowledge…" /> : null}
-        {semanticError ? <ErrorBanner message={semanticError} onRetry={() => setSemanticQuery((q) => q)} /> : null}
-        {!semanticLoading && semanticQuery.trim() && semanticResults.length === 0 && !semanticError ? (
-          <p className="kb-semantic-search__empty">No matching items found.</p>
-        ) : null}
-        {semanticResults.length > 0 ? (
-          <ul className="kb-semantic-results">
-            {semanticResults.map((result) => (
-              <li key={result.id} className="kb-semantic-result">
-                <p className="kb-semantic-result__meta">
-                  Score {result.relevanceScore} · {result.type} · {result.title}
-                </p>
-                <p className="kb-semantic-result__content">
-                  {result.content.length > 320
-                    ? `${result.content.slice(0, 320)}…`
-                    : result.content}
-                </p>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </section>
-
-      <section className="kb-toolbar">
-        <div className="kb-sections" role="tablist" aria-label="Knowledge sections">
-          <button
-            type="button"
-            role="tab"
-            className={`kb-section-tab ${section === "all" ? "is-active" : ""}`}
-            onClick={() => setSection("all")}
-          >
-            All
-          </button>
-          {KNOWLEDGE_SECTIONS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              className={`kb-section-tab ${section === key ? "is-active" : ""}`}
-              onClick={() => setSection(key)}
-            >
-              {SECTION_LABELS[key]}
-            </button>
-          ))}
-        </div>
-
-        <label className="kb-search">
-          <span className="sr-only">Search knowledge</span>
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search titles, content, documents…"
-          />
-        </label>
-      </section>
-
-      {error ? <ErrorBanner message={error} onRetry={() => void loadItems()} /> : null}
-
       {loading ? (
-        <LoadingState label="Loading knowledge…" />
+        <LoadingState label="Loading facts…" />
       ) : items.length === 0 ? (
         <EmptyState
-          title="No knowledge entries found"
-          description="Create an entry or upload a PDF, DOCX, or TXT document."
+          title="No facts yet"
+          description="Add a fact, or upload a PDF or text file."
           action={
-            <button
-              type="button"
-              className="agent-btn agent-btn--primary"
-              onClick={() => {
-                setEditing(null);
-                setCreating(true);
-              }}
-            >
-              Create entry
-            </button>
+            canManageKnowledge ? (
+              <button type="button" className="btn-pill" onClick={startCreate}>
+                Add a fact
+              </button>
+            ) : undefined
           }
         />
       ) : (
-        <section className="kb-list">
+        <section className="kb-list" aria-label="Facts">
           {items.map((item) => (
             <article key={item.id} className="kb-item card">
               <header className="kb-item__header">
-                <div>
-                  <p className="kb-item__section">{SECTION_LABELS[item.section]}</p>
-                  <h2 className="kb-item__title">{item.title}</h2>
-                </div>
-                <div className="kb-item__actions">
-                  {canManageKnowledge ? (
-                    <button
-                      type="button"
-                      className="agent-btn agent-btn--ghost"
-                      onClick={() => {
-                        setCreating(false);
-                        setEditing(item);
-                      }}
-                    >
-                      Edit
-                    </button>
-                  ) : null}
-                  {canDeleteKnowledge ? (
-                    <button
-                      type="button"
-                      className="agent-btn agent-btn--ghost"
-                      onClick={() => void handleDelete(item)}
-                      disabled={busy}
-                    >
-                      Delete
-                    </button>
-                  ) : null}
-                </div>
-              </header>
-
-              <p className="kb-item__preview">
-                {item.content.length > 220
-                  ? `${item.content.slice(0, 220)}…`
-                  : item.content}
-              </p>
-
-              <footer className="kb-item__footer">
-                <span>Updated {formatDate(item.updatedAt)}</span>
-                {item.document ? (
-                  <span className="kb-item__file">{item.document.filename}</span>
+                <h2 className="kb-item__title">{item.title}</h2>
+                {canManageKnowledge || canDeleteKnowledge ? (
+                  <div className="kb-item__actions">
+                    {canManageKnowledge ? (
+                      <button
+                        type="button"
+                        className="btn-pill btn-pill--ghost"
+                        onClick={() => startEdit(item)}
+                        disabled={busy}
+                      >
+                        Edit
+                      </button>
+                    ) : null}
+                    {canDeleteKnowledge ? (
+                      <button
+                        type="button"
+                        className="btn-pill btn-pill--ghost"
+                        onClick={() => void handleDelete(item)}
+                        disabled={busy}
+                      >
+                        Delete
+                      </button>
+                    ) : null}
+                  </div>
                 ) : null}
-              </footer>
+              </header>
+              <p className="kb-item__preview">{item.content}</p>
+              {item.document ? (
+                <footer className="kb-item__footer">
+                  <span className="kb-item__file">{item.document.filename}</span>
+                </footer>
+              ) : null}
             </article>
           ))}
         </section>
-      )}
-
-      {!loading && section !== "all" ? (
-        <p className="kb-count">
-          {items.length} entr{items.length === 1 ? "y" : "ies"} in{" "}
-          {SECTION_LABELS[section]}
-        </p>
-      ) : null}
-
-      {creating || editing ? (
-        <KnowledgeItemModal
-          item={editing}
-          defaultSection={defaultSection}
-          busy={busy}
-          onClose={() => {
-            setCreating(false);
-            setEditing(null);
-          }}
-          onSave={handleSave}
-        />
-      ) : null}
-        </>
       )}
     </div>
   );
