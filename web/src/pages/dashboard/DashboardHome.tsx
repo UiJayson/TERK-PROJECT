@@ -119,7 +119,7 @@ export function DashboardHome() {
               <div className="agent-test__messages" aria-live="polite">
                 {messages.length === 0 ? (
                   <p className="empty-panel__hint">
-                    Try “What are your opening hours?”
+                    Try a question here, or <Link to="/app/knowledge">add what the assistant should know</Link>.
                   </p>
                 ) : null}
                 {messages.map((message, index) => (

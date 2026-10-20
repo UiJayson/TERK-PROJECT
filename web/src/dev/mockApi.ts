@@ -548,8 +548,14 @@ export function installMockApi() {
     }
 
     // --- conversations / leads / analytics ---
-    if (path === "/api/conversations") return json({ conversations });
-    const convAction = path.match(/^\/api\/conversations\/([\w-]+)\/(reply|resume|resolve)$/);
+    if (path === "/api/conversations") {
+      const status = query.get("status");
+      const items = status
+        ? conversations.filter((item) => item.conversationStatus === status)
+        : conversations;
+      return json({ conversations: items });
+    }
+    const convAction = path.match(/^\/api\/conversations\/([\w-]+)\/(reply|pause|resume|resolve)$/);
     if (convAction && method === "POST") {
       const conv = conversations.find((c) => c.id === convAction[1]);
       if (!conv) return json({ error: "Conversation not found." }, 404);
@@ -561,6 +567,10 @@ export function installMockApi() {
         conv.messages.push({ id: `m_${Date.now()}_s`, role: "staff", content: message, sentAt: stamp });
         conv.preview = message;
         conv.updatedAt = stamp;
+        conv.conversationStatus = "escalated";
+        return json({ ok: true, status: "escalated" });
+      }
+      if (convAction[2] === "pause") {
         conv.conversationStatus = "escalated";
         return json({ ok: true, status: "escalated" });
       }
