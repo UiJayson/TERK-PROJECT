@@ -229,7 +229,7 @@ export function IntegrationsPage() {
   if (!workspace?.publicKey) {
     return (
       <div className="page-stack">
-        <PageHeader title="Integrations" description="Connect customer channels." />
+        <PageHeader title="WhatsApp" description="Connect customer channels." />
         <EmptyState
           title="Workspace key unavailable"
           description="Refresh the page or sign in again to load your public chat key."
@@ -241,7 +241,7 @@ export function IntegrationsPage() {
   return (
     <div className="page-stack">
       <PageHeader
-        title="Integrations"
+        title="WhatsApp"
         description="Connect website chat and WhatsApp Business. Agents use memory and semantic Knowledge Base on every channel."
       />
 
