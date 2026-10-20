@@ -48,11 +48,11 @@ export function Sidebar({
       >
         <div className="sidebar__brand">
           <span className="sidebar__mark" aria-hidden="true">
-            H
+            T
           </span>
           {!collapsed ? (
             <div>
-              <p className="sidebar__product">Harbor AI</p>
+              <p className="sidebar__product">TERK</p>
               <p className="sidebar__workspace">{workspace?.name ?? "Workspace"}</p>
             </div>
           ) : null}
@@ -97,7 +97,7 @@ export function Sidebar({
 
         {showUpgrade ? (
           <Link to="/app/billing" className="sidebar__upgrade" onClick={onNavigate}>
-            <p className="sidebar__upgrade-title">Upgrade Harbor AI</p>
+            <p className="sidebar__upgrade-title">Upgrade TERK</p>
             <p className="sidebar__upgrade-note">
               Unlock more messages and every agent
             </p>

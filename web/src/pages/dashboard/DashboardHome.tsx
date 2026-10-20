@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { testAgent } from "../../api/agents";
+import { fetchChannelsStatus } from "../../api/channels";
 import { fetchKnowledgeOverview } from "../../api/knowledge";
 import { useAuth } from "../../auth/AuthContext";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
@@ -23,6 +24,9 @@ export function DashboardHome() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
   const [paused, setPaused] = useState(false);
+  const [whatsappStatus, setWhatsappStatus] = useState<
+    "connected" | "disconnected" | "error" | "unknown"
+  >("unknown");
 
   async function load() {
     setError("");
@@ -39,6 +43,9 @@ export function DashboardHome() {
 
   useEffect(() => {
     void load();
+    void fetchChannelsStatus()
+      .then((status) => setWhatsappStatus(status.whatsapp.status))
+      .catch(() => setWhatsappStatus("unknown"));
   }, []);
 
   async function handleSubmit(event: FormEvent) {
@@ -106,6 +113,26 @@ export function DashboardHome() {
               </Link>
             </section>
           ) : null}
+
+          <section className="dash-card" aria-label="WhatsApp">
+            <div className="dash-card__header">
+              <div>
+                <h2 className="dash-card__title">WhatsApp</h2>
+                <p className="dash-card__crumb">
+                  {whatsappStatus === "connected"
+                    ? "Connected"
+                    : whatsappStatus === "error"
+                      ? "Needs attention"
+                      : whatsappStatus === "disconnected"
+                        ? "Not connected"
+                        : "Status unavailable"}
+                </p>
+              </div>
+              <Link to="/app/integrations" className="btn-pill btn-pill--outline">
+                {whatsappStatus === "connected" ? "Manage" : "Connect"}
+              </Link>
+            </div>
+          </section>
 
           <section className="dash-card home-test" aria-label="Try the assistant">
             <div className="dash-card__header">

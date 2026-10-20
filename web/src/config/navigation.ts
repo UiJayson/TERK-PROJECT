@@ -24,7 +24,6 @@ export const hiddenNavPaths = new Set<string>([
   "/app/validation",
   "/app/deployment",
   "/app/modules",
-  "/app/integrations",
   "/app/billing",
   "/app/system-health",
   "/app/admin/health",
@@ -33,11 +32,12 @@ export const hiddenNavPaths = new Set<string>([
 /** Product Catalog, Marketing, BI, and Workflows on My Agents. */
 export const showExtraAgentTabs = false;
 
-/** Four places. The test chat lives on Home. */
+/** The test chat lives on Home. WhatsApp is the connect screen. */
 const primaryNav: NavItem[] = [
   { label: "Home", path: "/app", icon: "home" },
   { label: "Chats", path: "/app/conversations", icon: "chat" },
   { label: "Knowledge", path: "/app/knowledge", icon: "book" },
+  { label: "WhatsApp", path: "/app/integrations", icon: "channels" },
   { label: "Account", path: "/app/settings", icon: "gear" },
 ];
 
@@ -50,7 +50,6 @@ const hiddenRouteTitles: NavItem[] = [
   { label: "Validation", path: "/app/validation", icon: "chat" },
   { label: "Deployment", path: "/app/deployment", icon: "spark" },
   { label: "Modules", path: "/app/modules", icon: "plug" },
-  { label: "Integrations", path: "/app/integrations", icon: "plug" },
   { label: "Billing", path: "/app/billing", icon: "card" },
   { label: "System Health", path: "/app/system-health", icon: "spark" },
   { label: "Admin Health", path: "/app/admin/health", icon: "spark" },
@@ -64,7 +63,7 @@ export const navSections: NavSection[] = [{ label: "", items: primaryNav }];
 /** Flat list (used for page titles and the mobile drawer). */
 export const appNavItems: NavItem[] = primaryNav;
 
-/** Mobile bottom navigation matches the four primary places. */
+/** Mobile bottom navigation matches the sidebar. */
 export const bottomNavItems: NavItem[] = primaryNav;
 
 export function pageTitleForPath(pathname: string): string {
@@ -74,5 +73,5 @@ export function pageTitleForPath(pathname: string): string {
   const match = routes.find((item) =>
     item.path === "/app" ? pathname === "/app" : pathname === item.path || pathname.startsWith(`${item.path}/`),
   );
-  return match?.label ?? "Harbor AI";
+  return match?.label ?? "TERK";
 }
