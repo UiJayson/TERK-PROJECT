@@ -378,11 +378,15 @@
   .app-shell .agents-grid { grid-template-columns: minmax(0, 1fr); }
   .app-shell .analytics-grid { grid-template-columns: minmax(0, 1fr); }
   .app-shell .card { padding: 20px; }
-  .app-shell .topnav__search { width: 34px; height: 34px; min-height: 34px; padding: 0; border: 0; justify-content: center; background: transparent; }
+  .app-shell .topnav { min-width: 0; }
+  .topnav__left { flex: 1 1 auto; min-width: 0; }
+  .topnav__breadcrumb { overflow: hidden; }
+  .app-shell .topnav__search { width: 34px; min-width: 0; flex: 0 0 34px; height: 34px; min-height: 34px; padding: 0; border: 0; justify-content: center; background: transparent; }
   .topnav__search span, .topnav__search kbd { display: none; }
-  .topnav__right { gap: 9px; }
+  .topnav__right { flex: 0 0 auto; gap: 9px; }
+  .app-shell :is(.topnav__icon-btn, .topnav__avatar), .topnav__account, .notification-bell { flex-shrink: 0; }
   .topnav__breadcrumb > svg { display: none; }
-  .topnav__title { font-size: 12px; }
+  .topnav__title { font-size: 12px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .app-shell .notification-bell__panel { position: fixed; top: 65px; left: 12px; right: 12px; width: auto; max-width: none; }
   .app-shell .leads-table-wrap { overflow-x: auto; }
   .app-shell .leads-table { min-width: 600px; }

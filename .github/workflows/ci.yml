@@ -1,14 +1,13 @@
-# CI/CD for AI Business OS
+# CI for AI Business OS
 #
 # Push (any branch)        → typecheck, unit tests, security scan
-# Pull request             → the above + production build + bundle-size budget
-# Push to main             → deploy to STAGING  (needs NETLIFY_AUTH_TOKEN + NETLIFY_STAGING_SITE_ID secrets)
-# Tag v*                   → deploy to PRODUCTION (needs NETLIFY_AUTH_TOKEN + NETLIFY_PROD_SITE_ID secrets)
+# Pull request, main, v*   → the above + production build + bundle-size budget
 #
-# Secrets to configure (repo → Settings → Secrets → Actions):
-#   NETLIFY_AUTH_TOKEN        Personal access token (Netlify → User settings → Applications)
-#   NETLIFY_STAGING_SITE_ID   Site ID of the staging site
-#   NETLIFY_PROD_SITE_ID      Site ID of the production site
+# Deploys are not done in this workflow. Netlify Git integration on project
+# "terky" publishes production and pull-request previews. The legacy Actions
+# jobs "Deploy → staging" (push to main) and "Deploy → production" (v* tags)
+# targeted the old Harbor AI sites, required NETLIFY_AUTH_TOKEN plus site IDs
+# that were never set, and failed closed. They were removed on purpose.
 
 name: CI
 
@@ -110,104 +109,3 @@ jobs:
           name: dist-${{ github.sha }}
           path: web/dist
           retention-days: 7
-
-  deploy-staging:
-    name: Deploy → staging
-    runs-on: ubuntu-latest
-    needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    environment:
-      name: staging
-    env:
-      # Job-level so the step-level `if` below can read it (secrets are not
-      # directly usable in `if:`). Add STAGING_DATABASE_URL in repo secrets to
-      # enable automatic schema migrations before each staging deploy.
-      STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            web/package-lock.json
-
-      - name: Install dependencies
-        run: |
-          npm ci
-          npm ci --prefix web
-
-      # Apply pending schema migrations BEFORE deploying new code, so the
-      # functions never run against an un-migrated database. Skipped (with a
-      # warning) if STAGING_DATABASE_URL is not configured.
-      - name: Apply DB migrations (staging)
-        if: env.STAGING_DATABASE_URL != ''
-        run: npm run migrate:db --prefix web
-        env:
-          DATABASE_URL: ${{ env.STAGING_DATABASE_URL }}
-
-      - name: Warn if migrations skipped
-        if: env.STAGING_DATABASE_URL == ''
-        run: echo "::warning::STAGING_DATABASE_URL not set — schema migrations were NOT applied."
-
-      # netlify deploy --build runs the build with the site's env vars and
-      # bundles the functions — do not reuse the artifact from the build job,
-      # functions are compiled at deploy time.
-      - name: Deploy to Netlify (staging)
-        run: npx netlify-cli deploy --build --prod --message "staging ${{ github.sha }}"
-        env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_STAGING_SITE_ID }}
-
-      - name: Post-deploy health check
-        run: node scripts/health-check.mjs "$STAGING_URL"
-        env:
-          STAGING_URL: ${{ vars.STAGING_URL || 'https://harbor-ai-staging.netlify.app' }}
-
-  deploy-production:
-    name: Deploy → production
-    runs-on: ubuntu-latest
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
-    environment:
-      name: production # add required reviewers here for a manual gate
-    env:
-      PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            web/package-lock.json
-
-      - name: Install dependencies
-        run: |
-          npm ci
-          npm ci --prefix web
-
-      - name: Apply DB migrations (production)
-        if: env.PROD_DATABASE_URL != ''
-        run: npm run migrate:db --prefix web
-        env:
-          DATABASE_URL: ${{ env.PROD_DATABASE_URL }}
-
-      - name: Warn if migrations skipped
-        if: env.PROD_DATABASE_URL == ''
-        run: echo "::warning::PROD_DATABASE_URL not set — schema migrations were NOT applied."
-
-      - name: Deploy to Netlify (production)
-        run: npx netlify-cli deploy --build --prod --message "release ${{ github.ref_name }}"
-        env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_PROD_SITE_ID }}
-
-      - name: Post-deploy health check
-        run: node scripts/health-check.mjs "$PROD_URL"
-        env:
-          PROD_URL: ${{ vars.PROD_URL || 'https://harbor-ai-business-os.netlify.app' }}
