@@ -5,6 +5,9 @@ import { GuestRoute } from "./auth/GuestRoute";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { AppShell } from "./components/layout/AppShell";
 import { HomePage } from "./pages/HomePage";
+import { DataDeletionPage } from "./pages/legal/DataDeletionPage";
+import { PrivacyPage } from "./pages/legal/PrivacyPage";
+import { TermsPage } from "./pages/legal/TermsPage";
 
 // Route-level code splitting: the landing page stays in the entry chunk for
 // instant first paint; every other page (and recharts, which only analytics
@@ -47,6 +50,9 @@ export default function App() {
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<HomePage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/data-deletion" element={<DataDeletionPage />} />
             <Route path="/embed/:publicKey" element={<EmbedPage />} />
             <Route path="/admin" element={<Navigate to="/app/knowledge" replace />} />
 
