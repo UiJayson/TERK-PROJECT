@@ -14,7 +14,11 @@ export function LoadingState({
       aria-live="polite"
       aria-busy="true"
     >
-      <span className="ux-spinner" aria-hidden="true" />
+      <div className="loading-lines" aria-hidden="true">
+        <span className="skeleton" />
+        <span className="skeleton" />
+        <span className="skeleton" />
+      </div>
       <p>{label}</p>
     </div>
   );

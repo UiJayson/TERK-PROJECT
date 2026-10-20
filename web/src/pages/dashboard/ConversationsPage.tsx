@@ -37,7 +37,7 @@ function toConversation(item: RuntimeConversation): Conversation {
 export function ConversationsPage() {
   const { canWriteConversations } = usePermissions();
   const [searchParams] = useSearchParams();
-  const requestedId = searchParams.get("id");
+  const requestedId = searchParams.get("conversation") ?? searchParams.get("id");
   const [items, setItems] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
