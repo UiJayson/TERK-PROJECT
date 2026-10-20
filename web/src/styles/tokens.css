@@ -65,7 +65,7 @@
   --danger-faint: var(--rose-50);
 
   /* Typography */
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
 
   /* Shape + elevation */
   --card-radius: 16px;
@@ -113,7 +113,7 @@
    Layers: content 0, chrome 10, backdrop 30, drawer 40, dialogs 50. */
 .app-shell {
   color-scheme: dark;
-  --font-sans: "Manrope Variable", system-ui, -apple-system, sans-serif;
+  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
   --page-bg: #17191c;
   --surface: #303236;
   --surface-dim: #282a2e;

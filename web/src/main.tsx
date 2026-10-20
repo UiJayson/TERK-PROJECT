@@ -7,7 +7,7 @@ import "./styles.css";
 import "./styles/dashboard.css";
 import "./styles/ux.css";
 import "./styles/shell.css";
-import "@fontsource-variable/manrope";
+import "@fontsource-variable/bricolage-grotesque/standard.css";
 import "./styles/workspace.css";
 
 initSentry();

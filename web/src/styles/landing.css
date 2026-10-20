@@ -69,7 +69,8 @@
 
   background: var(--lp-bg);
   color: var(--lp-ink);
-  font-family: var(--font-sans, "Inter", system-ui, sans-serif);
+  font-family: var(--font-sans, "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif);
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
   overflow-x: clip;
