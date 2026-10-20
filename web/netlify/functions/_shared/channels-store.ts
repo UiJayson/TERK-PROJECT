@@ -448,12 +448,49 @@ export async function findWorkspaceByWhatsAppPhoneNumberId(phoneNumberId: string
   workspaceId: string;
   whatsapp: WhatsAppChannelConfig & { accessToken: string };
 } | null> {
-  const match = await db.findChannelConfigByWhatsAppPhoneNumberId(phoneNumberId);
-  if (!match) return null;
-  const whatsapp = normalizeWhatsAppConfig(match.whatsapp);
-  if (!whatsapp || !isWhatsAppConnected(whatsapp)) return null;
+  const id = phoneNumberId.trim();
+  const match = await db.findChannelConfigByWhatsAppPhoneNumberId(id);
+  if (!match) {
+    console.warn(`WhatsApp workspace lookup: no channel_configs row for phone_number_id=${id}`);
+    return null;
+  }
 
-  const accessToken = resolveAccessToken(whatsapp);
+  const whatsapp = normalizeWhatsAppConfig(match.whatsapp);
+  if (!whatsapp?.phoneNumberId?.trim()) {
+    console.warn(
+      `WhatsApp workspace lookup: workspace ${match.workspaceId} has no phoneNumberId (looked up ${id})`,
+    );
+    return null;
+  }
+
+  let accessToken = "";
+  try {
+    accessToken = resolveAccessToken(whatsapp);
+  } catch (error) {
+    console.error(
+      `WhatsApp access token decrypt failed for workspace ${match.workspaceId} phone_number_id=${id}:`,
+      error instanceof Error ? error.message : error,
+    );
+    throw error;
+  }
+
+  if (!accessToken) {
+    console.error(
+      `WhatsApp access token empty after decrypt for workspace ${match.workspaceId} phone_number_id=${id}`,
+    );
+    return null;
+  }
+
+  if (!whatsapp.webhookVerifyTokenHash && !whatsapp.webhookVerifyToken?.trim()) {
+    console.warn(
+      `WhatsApp channel for workspace ${match.workspaceId} phone_number_id=${id} has no verify token`,
+    );
+    return null;
+  }
+
+  console.info(
+    `WhatsApp workspace lookup matched workspace=${match.workspaceId} phone_number_id=${id}`,
+  );
   return {
     workspaceId: match.workspaceId,
     whatsapp: { ...whatsapp, accessToken },
