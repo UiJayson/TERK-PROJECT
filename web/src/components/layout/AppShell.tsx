@@ -32,6 +32,15 @@ export function AppShell() {
     });
   }
 
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSidebarOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [sidebarOpen]);
+
   return (
     <div className={`app-shell ${collapsed ? "is-collapsed" : ""}`}>
       <a href="#main-content" className="skip-link">
@@ -52,7 +61,7 @@ export function AppShell() {
           onMenuClick={() => setSidebarOpen((value) => !value)}
         />
         <main id="main-content" className="app-shell__content" tabIndex={-1}>
-          <div key={location.pathname} className="page-enter">
+          <div className="page-enter">
             <Outlet />
           </div>
         </main>

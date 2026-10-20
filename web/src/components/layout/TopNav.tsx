@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { NavIcon } from "../ui/NavIcon";
 import { NotificationBell } from "./NotificationBell";
+import { WorkspaceSearch } from "./WorkspaceSearch";
 
 interface TopNavProps {
   title: string;
@@ -33,8 +34,18 @@ export function TopNav({ title, menuOpen, onMenuClick }: TopNavProps) {
       }
     }
     document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, []);
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMenuOpenAccount(false);
+        if (menuOpenAccount) menuRef.current?.querySelector("button")?.focus();
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpenAccount]);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -60,21 +71,16 @@ export function TopNav({ title, menuOpen, onMenuClick }: TopNavProps) {
         >
           <NavIcon name="menu" />
         </button>
-        <div>
-          <p className="topnav__eyebrow">{workspace?.name ?? "Workspace"}</p>
-          <h2 className="topnav__title">{title}</h2>
+        <div className="topnav__breadcrumb">
+          <NavIcon name="layout" size={17} />
+          <span className="topnav__workspace">{workspace?.name ?? "Workspace"}</span>
+          <span aria-hidden="true" className="topnav__separator">/</span>
+          <span className="topnav__title">{title}</span>
         </div>
       </div>
 
       <div className="topnav__right">
-        <Link
-          to="/app/conversations"
-          className="topnav__search"
-          aria-label="Search conversations"
-        >
-          <NavIcon name="search" />
-          <span>Search conversations, leads…</span>
-        </Link>
+        <WorkspaceSearch />
         <NotificationBell />
 
         <div className="topnav__account" ref={menuRef}>
@@ -82,7 +88,7 @@ export function TopNav({ title, menuOpen, onMenuClick }: TopNavProps) {
             type="button"
             className="topnav__avatar"
             aria-label="Account menu"
-            aria-haspopup="menu"
+            aria-haspopup="true"
             aria-expanded={menuOpenAccount}
             onClick={() => setMenuOpenAccount((value) => !value)}
           >
@@ -90,13 +96,13 @@ export function TopNav({ title, menuOpen, onMenuClick }: TopNavProps) {
           </button>
 
           {menuOpenAccount ? (
-            <div className="topnav__dropdown" role="menu">
+            <div className="topnav__dropdown" aria-label="Account">
               <p className="topnav__dropdown-name">{user?.name}</p>
               <p className="topnav__dropdown-email">{user?.email}</p>
+              <Link to="/app/settings" className="topnav__dropdown-action" onClick={() => setMenuOpenAccount(false)}>Account settings</Link>
               <button
                 type="button"
                 className="topnav__dropdown-action"
-                role="menuitem"
                 onClick={() => void handleLogout()}
                 disabled={loggingOut}
               >
