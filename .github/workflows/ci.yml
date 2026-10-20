@@ -4,6 +4,7 @@
 # Pull request             → the above + production build + bundle-size budget
 # Push to main             → deploy to STAGING  (needs NETLIFY_AUTH_TOKEN + NETLIFY_STAGING_SITE_ID secrets)
 # Tag v*                   → deploy to PRODUCTION (needs NETLIFY_AUTH_TOKEN + NETLIFY_PROD_SITE_ID secrets)
+# Deploy jobs use Node 22 because netlify-cli 26 requires Node >= 22.12.
 #
 # Secrets to configure (repo → Settings → Secrets → Actions):
 #   NETLIFY_AUTH_TOKEN        Personal access token (Netlify → User settings → Applications)
@@ -128,7 +129,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: |
             package-lock.json
@@ -156,7 +157,7 @@ jobs:
       # bundles the functions — do not reuse the artifact from the build job,
       # functions are compiled at deploy time.
       - name: Deploy to Netlify (staging)
-        run: npx netlify-cli deploy --build --prod --message "staging ${{ github.sha }}"
+        run: npx --yes netlify-cli@26.2.0 deploy --build --prod --message "staging ${{ github.sha }}"
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_STAGING_SITE_ID }}
@@ -180,7 +181,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: |
             package-lock.json
@@ -202,7 +203,7 @@ jobs:
         run: echo "::warning::PROD_DATABASE_URL not set — schema migrations were NOT applied."
 
       - name: Deploy to Netlify (production)
-        run: npx netlify-cli deploy --build --prod --message "release ${{ github.ref_name }}"
+        run: npx --yes netlify-cli@26.2.0 deploy --build --prod --message "release ${{ github.ref_name }}"
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_PROD_SITE_ID }}
