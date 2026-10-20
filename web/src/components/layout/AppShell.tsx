@@ -7,6 +7,13 @@ import { TopNav } from "./TopNav";
 import { useWaitingChats } from "./useWaitingChats";
 
 const COLLAPSE_KEY = "aios_sidebar_collapsed";
+const THEME_KEY = "harbor:theme";
+
+function readTheme(): "light" | "dark" {
+  const stored = localStorage.getItem(THEME_KEY);
+  if (stored === "light" || stored === "dark") return stored;
+  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
 
 export function AppShell() {
   const location = useLocation();
@@ -15,6 +22,15 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(
     () => localStorage.getItem(COLLAPSE_KEY) === "1",
   );
+  const [theme, setTheme] = useState<"light" | "dark">(readTheme);
+
+  function toggleTheme() {
+    setTheme((current) => {
+      const next = current === "dark" ? "light" : "dark";
+      localStorage.setItem(THEME_KEY, next);
+      return next;
+    });
+  }
 
   useEffect(() => {
     setSidebarOpen(false);
@@ -42,7 +58,7 @@ export function AppShell() {
   }, [sidebarOpen]);
 
   return (
-    <div className={`app-shell ${collapsed ? "is-collapsed" : ""}`}>
+    <div className={`app-shell ${collapsed ? "is-collapsed" : ""}`} data-theme={theme}>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -58,6 +74,8 @@ export function AppShell() {
         <TopNav
           title={pageTitleForPath(location.pathname)}
           menuOpen={sidebarOpen}
+          theme={theme}
+          onToggleTheme={toggleTheme}
           onMenuClick={() => setSidebarOpen((value) => !value)}
         />
         <main id="main-content" className="app-shell__content" tabIndex={-1}>

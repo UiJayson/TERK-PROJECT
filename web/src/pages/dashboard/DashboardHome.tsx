@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { fetchAgents, updateAgent } from "../../api/agents";
+import { fetchAgents, testAgent, updateAgent } from "../../api/agents";
 import { openBillingPortal } from "../../api/billing";
 import { fetchChannelsStatus } from "../../api/channels";
-import { fetchKnowledgeItems } from "../../api/knowledge";
+import { fetchKnowledgeOverview } from "../../api/knowledge";
 import { fetchAnalyticsSummary, fetchConversations, type AnalyticsSummary, type RuntimeConversation } from "../../api/runtime";
 import { useAuth } from "../../auth/AuthContext";
 import { usePermissions } from "../../auth/usePermissions";
@@ -41,6 +41,14 @@ export function DashboardHome() {
   const [agents, setAgents] = useState<WorkspaceAgent[]>([]);
   const [conversations, setConversations] = useState<RuntimeConversation[]>([]);
   const [knowledgeCount, setKnowledgeCount] = useState(0);
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [input, setInput] = useState("");
+  const [messages, setMessages] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
+  const [history, setHistory] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
+  const [conversationId, setConversationId] = useState<string | undefined>();
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const [paused, setPaused] = useState(false);
   const [channels, setChannels] = useState({ whatsapp: false, instagram: false });
   const [togglingAgent, setTogglingAgent] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -54,12 +62,13 @@ export function DashboardHome() {
     setLoading(true);
     try {
       const [analytics, agentList, conversationList, knowledge, channelStatus, billing] = await Promise.all([
-        fetchAnalyticsSummary(), fetchAgents(), fetchConversations(), fetchKnowledgeItems(), fetchChannelsStatus(), loadUsageStatus().catch(() => null),
+        fetchAnalyticsSummary(), fetchAgents(), fetchConversations(), fetchKnowledgeOverview(), fetchChannelsStatus(), loadUsageStatus().catch(() => null),
       ]);
       setSummary(analytics);
       setAgents(agentList);
       setConversations(conversationList);
-      setKnowledgeCount(knowledge.length);
+      setKnowledgeCount(knowledge.items.length);
+      setNeedsSetup(knowledge.needsSetup);
       setChannels({ whatsapp: channelStatus.whatsapp.connected, instagram: channelStatus.instagram.connected });
       setBillingAlerts(billing?.alerts ?? []);
     } catch (err) {
@@ -68,6 +77,36 @@ export function DashboardHome() {
   }
 
   useEffect(() => { void load(); }, []);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    const message = input.trim();
+    if (!message || sending) return;
+    setInput("");
+    setSendError("");
+    setMessages((current) => [...current, { role: "user", content: message }]);
+    setSending(true);
+    try {
+      const result = await testAgent("reception", message, { conversationId, history });
+      setConversationId(result.conversation_id ?? conversationId);
+      if (result.escalated) {
+        setPaused(true);
+        return;
+      }
+      setPaused(false);
+      setHistory((current) => [
+        ...current,
+        { role: "user", content: message },
+        { role: "assistant", content: result.reply },
+      ]);
+      setMessages((current) => [...current, { role: "assistant", content: result.reply }]);
+    } catch (err) {
+      const text = err instanceof Error ? err.message.trim() : "";
+      setSendError(text || "The assistant could not reply.");
+    } finally {
+      setSending(false);
+    }
+  }
 
   async function toggleAgent(agent: WorkspaceAgent) {
     setTogglingAgent(agent.id);
@@ -98,6 +137,15 @@ export function DashboardHome() {
     {preview && <div className="preview-note"><span>Design preview</span> Sample workspace data</div>}
     {error && <ErrorBanner message={error} onRetry={() => void load()} />}
     <BillingAlerts alerts={billingAlerts} onManagePayment={() => void openBillingPortal().catch(() => undefined)} />
+    {!loading && needsSetup ? (
+      <section className="workspace-panel setup-panel" aria-label="Setup">
+        <div>
+          <h2>Tell the assistant about your business</h2>
+          <p>Name, what you do, hours, one price, and a phone number.</p>
+        </div>
+        <Link to="/app/setup" className="agent-btn agent-btn--primary">Answer five questions</Link>
+      </section>
+    ) : null}
     {loading ? <DashboardSkeleton /> : error && !summary ? null : <>
       <section className="overview-metrics" aria-label="Workspace performance, all time">
         <article className="overview-metric overview-metric--featured">
@@ -124,6 +172,53 @@ export function DashboardHome() {
 
       <div className="overview-layout">
         <div className="overview-primary">
+          {!loading ? (
+            <section className="workspace-panel home-test" aria-label="Try the assistant">
+              <header className="workspace-panel__heading">
+                <div>
+                  <h2>Try the assistant</h2>
+                  <p>Ask a question. The reply is saved in Chats.</p>
+                </div>
+              </header>
+              <div className="agent-test">
+                <div className="agent-test__messages" aria-live="polite">
+                  {messages.length === 0 ? (
+                    <p className="empty-panel__hint">
+                      Try a question here, or <Link to="/app/knowledge">add what the assistant should know</Link>.
+                    </p>
+                  ) : null}
+                  {messages.map((message, index) => (
+                    <div key={`${message.role}-${index}`} className={`agent-test__bubble agent-test__bubble--${message.role}`}>
+                      {message.content}
+                    </div>
+                  ))}
+                  {sending ? <p className="empty-panel__hint">Thinking…</p> : null}
+                </div>
+                {paused ? (
+                  <p className="home-test__paused">The assistant is paused on this chat. Answer from Chats, or turn it back on there.</p>
+                ) : null}
+                {sendError ? <p className="auth-form__error">{sendError}</p> : null}
+                <form className="agent-test__form" onSubmit={(event) => void handleSubmit(event)}>
+                  <label className="sr-only" htmlFor="home-test-message">Message</label>
+                  <input
+                    id="home-test-message"
+                    value={input}
+                    onChange={(event) => setInput(event.target.value)}
+                    placeholder="What are your opening hours?"
+                    disabled={sending}
+                  />
+                  <button className="agent-btn agent-btn--primary" type="submit" disabled={sending || !input.trim()}>
+                    {sending ? "Sending…" : "Send"}
+                  </button>
+                </form>
+              </div>
+              {conversationId ? (
+                <p className="home-test__link">
+                  <Link to={`/app/conversations?conversation=${encodeURIComponent(conversationId)}`}>Open this chat</Link>
+                </p>
+              ) : null}
+            </section>
+          ) : null}
           <section className="workspace-panel activity-panel" aria-labelledby="activity-title">
             <header className="workspace-panel__heading">
               <div><h2 id="activity-title">Business activity</h2><p>Every conversation is an opportunity.</p></div>
@@ -135,7 +230,7 @@ export function DashboardHome() {
             {hasActivity ? <div className="activity-chart" role="img" aria-label={`${period}-month activity. ${activity.map((item) => `${item.month}: ${item.conversations} conversations, ${item.leads} leads`).join(". ")}`}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={activity} barGap={6} barCategoryGap="30%" margin={{ top: 10, right: 0, left: -22, bottom: 0 }}>
-                  <defs><linearGradient id="overview-bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-1)" /><stop offset="100%" stopColor="#4777ab" /></linearGradient></defs>
+                  <defs><linearGradient id="overview-bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-1)" /><stop offset="100%" stopColor="var(--chart-3)" /></linearGradient></defs>
                   <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 5" />
                   <XAxis dataKey="month" axisLine={false} tickLine={false} tickMargin={12} tick={{ fill: "var(--text-secondary)", fontSize: 11 }} />
                   <YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--text-faint)", fontSize: 11 }} allowDecimals={false} />
@@ -183,7 +278,7 @@ export function DashboardHome() {
             {channelMix.length ? <><div className="channel-distribution" role="img" aria-label={channelMix.map((item) => `${item.channel}: ${channelTotal ? Math.round(item.value / channelTotal * 100) : 0}%`).join(", ")}>
               {channelMix.map((item, index) => <span key={item.channel} style={{ flexGrow: item.value, background: `var(--chart-${index % 4 + 1})` }} />)}
             </div><div className="channel-source-list">{channelMix.map((item, index) => <div key={item.channel}><span><i style={{ background: `var(--chart-${index % 4 + 1})` }} />{channelNames[item.channel.toLowerCase()] ?? item.channel}</span><strong>{channelTotal ? Math.round(item.value / channelTotal * 100) : 0}%</strong></div>)}</div></> : <p className="panel-note">Channel activity appears after your first customer conversation.</p>}
-            <div className="channel-connections"><span><NavIcon name="whatsapp" size={16} />WhatsApp</span><span className={channels.whatsapp ? "connection-ready" : ""}>{channels.whatsapp ? "Connected" : "Not connected"}</span></div>
+            <div className="channel-connections"><span><NavIcon name="whatsapp" size={16} />WhatsApp</span><span className={channels.whatsapp ? "connection-ready" : ""}>{channels.whatsapp ? "Connected" : <Link to="/app/channels">Connect <NavIcon name="plus" size={12} /></Link>}</span></div>
             <div className="channel-connections"><span><NavIcon name="instagram" size={16} />Instagram</span><span className={channels.instagram ? "connection-ready" : ""}>{channels.instagram ? "Connected" : <Link to="/app/channels">Connect <NavIcon name="plus" size={12} /></Link>}</span></div>
           </section>
 

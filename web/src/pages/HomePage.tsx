@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import "../styles/landing.css";
-import { ChatWidget } from "../components/ChatWidget";
 import { Icon } from "../components/landing/icons";
 import {
   useLandingTheme,
@@ -270,15 +269,16 @@ export function HomePage() {
             </span>
             Terk
           </Link>
-          <p className="lp-footer__note">Try the live chat in the corner to see routing in action.</p>
+          <p className="lp-footer__note">Sign in to try the assistant on your own workspace.</p>
           <div className="lp-footer__links">
+            <Link to="/privacy">Privacy</Link>
+            <Link to="/terms">Terms</Link>
+            <Link to="/data-deletion">Data deletion</Link>
             <Link to="/login">Sign in</Link>
             <Link to="/register">Get started</Link>
           </div>
         </div>
       </footer>
-
-      <ChatWidget pageUrl="https://harbor-ai-business-os.netlify.app/" />
     </div>
   );
 }

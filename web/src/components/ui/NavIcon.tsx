@@ -3,7 +3,7 @@ import {
   CaretDown, CaretLeft, CaretRight, ChartBar, ChartLineUp, Check,
   CheckCircle, Clock, CreditCard, GearSix, Globe, Headset, InstagramLogo,
   Layout, List, MagnifyingGlass, Megaphone, Plugs, Plus, Robot,
-  ShieldCheck, SlidersHorizontal, Sparkle, SquaresFour, Target,
+  Moon, ShieldCheck, SlidersHorizontal, Sparkle, SquaresFour, Sun, Target,
   Tray, Users, WarningCircle, WhatsappLogo, X,
   type Icon,
 } from "@phosphor-icons/react";
@@ -19,6 +19,7 @@ const icons: Record<string, Icon> = {
   marketing: Megaphone, globe: Globe, whatsapp: WhatsappLogo,
   instagram: InstagramLogo, shield: ShieldCheck, warning: WarningCircle,
   "check-circle": CheckCircle, plus: Plus, trend: ChartLineUp, layout: Layout,
+  sun: Sun, moon: Moon,
 };
 
 export function NavIcon({ name, size = 19 }: { name: string; size?: number }) {

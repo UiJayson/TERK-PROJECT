@@ -6,7 +6,7 @@
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 13px;
-  background: radial-gradient(ellipse at 63% 0%, #424448 0%, transparent 58%), #191b1e;
+  background: var(--shell-canvas);
   transition: none;
   align-items: start;
 }
@@ -22,17 +22,17 @@
 .app-shell .page-stack { gap: 24px; }
 .app-shell__main {
   min-height: calc(100dvh - 32px);
-  border: 1px solid #53555a;
+  border: 1px solid var(--shell-main-border);
   border-radius: 28px;
-  background: linear-gradient(135deg, rgb(255 255 255 / 5%), transparent 48%), rgb(37 39 43 / 90%);
+  background: var(--shell-main-bg);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 7%), 0 20px 60px rgb(8 10 12 / 15%);
 }
 .app-shell .app-shell__content { padding: 24px 26px 26px; max-width: 1440px; }
 .app-shell .sidebar {
   position: sticky; top: 16px; height: calc(100dvh - 32px);
   padding: 21px 13px 14px; gap: 22px; overflow: hidden;
-  border: 1px solid #3f4247; border-radius: 24px;
-  background: linear-gradient(160deg, rgb(255 255 255 / 4%), transparent 35%), #222428;
+  border: 1px solid var(--shell-sidebar-border); border-radius: 24px;
+  background: var(--shell-sidebar-bg);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%);
 }
 .sidebar__brand { padding: 0 5px; gap: 10px; }
@@ -76,7 +76,7 @@
 .app-shell.is-collapsed .sidebar__brand { padding: 0; }
 
 /* Quiet chrome; frequent navigation never waits for animation. */
-.app-shell .topnav { height: 74px; padding: 0 26px; border-radius: 28px 28px 0 0; background: rgb(43 45 49 / 94%); border-bottom: 1px solid rgb(255 255 255 / 7%); backdrop-filter: blur(14px); top: 0; }
+.app-shell .topnav { height: 74px; padding: 0 26px; border-radius: 28px 28px 0 0; background: var(--topnav-bg); border-bottom: 1px solid var(--border-default); backdrop-filter: blur(14px); top: 0; }
 .topnav__left { min-width: 0; }
 .topnav__breadcrumb { display: flex; align-items: center; gap: 12px; color: var(--text-secondary); font-size: 11px; min-width: 0; }
 .topnav__workspace { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -161,9 +161,9 @@
 .preview-note { display: flex; align-items: center; gap: 8px; margin-top: -11px; color: var(--text-faint); font-size: 10px; }
 .preview-note > span { color: var(--text-secondary); padding: 2px 6px; background: rgb(255 255 255 / 4%); border: 1px solid var(--border-default); border-radius: 5px; }
 .overview-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.overview-metric { padding: 19px 19px 15px; border-radius: 18px; border: 1px solid #4a4e54; background: linear-gradient(130deg, #3b3e43, #303338); box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%); }
-.overview-metric--featured { background: linear-gradient(125deg, #46576b, #354151); border-color: #5b6c7f; }
-.overview-metric__label { display: flex; align-items: center; justify-content: space-between; gap: 5px; color: #d4d7dd; font-size: 11px; }
+.overview-metric { padding: 19px 19px 15px; border-radius: 18px; border: 1px solid var(--metric-border); background: var(--metric-bg); box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%); }
+.overview-metric--featured { background: var(--metric-featured-bg); border-color: var(--metric-featured-border); }
+.overview-metric__label { display: flex; align-items: center; justify-content: space-between; gap: 5px; color: var(--metric-label); font-size: 11px; }
 .overview-metric__label svg { color: #aeb7c3; flex-shrink: 0; }
 .overview-metric__value { font-size: 34px; line-height: 1.3; letter-spacing: -1.2px; font-weight: 500; margin: 12px 0 9px; font-variant-numeric: tabular-nums; }
 .overview-metric__value > span { font-size: 24px; padding-left: 2px; color: #ced3db; }
@@ -173,7 +173,7 @@
 .overview-metric--featured .overview-metric__note { color: #c8d4e2; }
 .overview-layout { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(275px, 1fr); align-items: start; gap: 18px; }
 .overview-primary, .overview-secondary { display: grid; gap: 18px; min-width: 0; }
-.workspace-panel { border: 1px solid var(--border-default); border-radius: 20px; padding: 23px; background: linear-gradient(145deg, rgb(255 255 255 / 3%), transparent 70%), rgb(46 49 53 / 92%); box-shadow: var(--card-shadow); min-width: 0; }
+.workspace-panel { border: 1px solid var(--border-default); border-radius: 20px; padding: 23px; background: var(--panel-bg); box-shadow: var(--card-shadow); min-width: 0; }
 .workspace-panel__heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .workspace-panel__heading h2 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.3px; }
 .workspace-panel__heading p { margin: 6px 0 0; font-size: 10px; color: var(--text-secondary); line-height: 1.6; }
@@ -404,4 +404,55 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .app-shell *, .app-shell *::before, .app-shell *::after { animation: none !important; transition: none !important; }
+}
+
+/* Light mode keeps Codex's panel rhythm and swaps the graphite for warm paper. */
+.app-shell[data-theme="light"] ::selection { background: #d5dde6; color: #1b1d21; }
+.app-shell[data-theme="light"] .sidebar__link.is-active {
+  background: linear-gradient(110deg, #2d3238, #23272c);
+  color: #f6f3ed;
+}
+.app-shell[data-theme="light"] .sidebar__link.is-active svg { color: #d5e2ef; }
+.app-shell[data-theme="light"] .workspace-switcher { background: rgb(28 26 22 / 3%); }
+.app-shell[data-theme="light"] .workspace-switcher__avatar { background: #2c3036; color: #f4f1ea; }
+.app-shell[data-theme="light"] .sidebar__upgrade {
+  background: linear-gradient(135deg, #2e3338, #23272c);
+  border-color: #3c4248;
+  color: #f4f1ea;
+}
+.app-shell[data-theme="light"] .period-control { background: #efeae2; border-color: var(--border-default); }
+.app-shell[data-theme="light"] .period-control button[aria-pressed="true"] { background: #2c3036; color: #f6f3ed; }
+.app-shell[data-theme="light"] .overview-metric--featured,
+.app-shell[data-theme="light"] .overview-metric--featured .overview-metric__label,
+.app-shell[data-theme="light"] .overview-metric--featured .overview-metric__note,
+.app-shell[data-theme="light"] .overview-metric--featured .overview-metric__note strong,
+.app-shell[data-theme="light"] .overview-metric--featured .overview-metric__value > span {
+  color: #e7e4dc;
+}
+.app-shell[data-theme="light"] .overview-metric--featured .overview-metric__label svg,
+.app-shell[data-theme="light"] .overview-metric--featured .overview-metric__note a { color: #c9d3de; }
+.app-shell[data-theme="light"] .inbox-tabs button[aria-pressed="true"] { border-bottom-color: #2c3036; }
+.app-shell[data-theme="light"] .bottom-nav { background: #f7f4ee; border-color: var(--border-strong); }
+.app-shell[data-theme="light"] .bottom-nav__link.is-active { background: #2c3036; color: #f4f1ea; }
+.app-shell[data-theme="light"] .workspace-search { background: #f7f4ee; color: var(--text-primary); }
+.app-shell[data-theme="light"] :is(.notification-bell__panel, .topnav__dropdown) { background: #f7f4ee; }
+.app-shell[data-theme="light"] .agent-btn--ghost { background: #efeae2; color: var(--text-primary); }
+.app-shell[data-theme="light"] :is(.agent-btn--primary, .quick-action--primary, .btn-pill:not(.btn-pill--outline):not(.btn-pill--ghost)) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+.app-shell[data-theme="light"] .switch[aria-checked="true"] { background: #2c3036; border-color: #2c3036; }
+.app-shell[data-theme="light"] .text-link:hover { color: #1b1d21; }
+.app-shell .agent-test__bubble--user { background: #3a4552; color: #f4f7fb; }
+.app-shell[data-theme="light"] .agent-test__bubble--user { background: #2a2e34; color: #f6f3ed; }
+.app-shell .home-test__link a { color: var(--accent-text); }
+.app-shell .setup-panel { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.app-shell .setup-panel p { margin: 6px 0 0; color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
+@media (max-width: 700px) {
+  .app-shell .setup-panel { flex-direction: column; align-items: flex-start; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app-shell[data-theme="light"] .app-shell__main { background: #f4f0e8; }
+  .app-shell[data-theme="light"] .workspace-panel { background: #f7f4ee; }
 }

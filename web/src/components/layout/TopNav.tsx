@@ -8,6 +8,8 @@ import { WorkspaceSearch } from "./WorkspaceSearch";
 interface TopNavProps {
   title: string;
   menuOpen: boolean;
+  theme: "light" | "dark";
+  onToggleTheme: () => void;
   onMenuClick: () => void;
 }
 
@@ -20,7 +22,7 @@ function initials(name: string): string {
     .join("");
 }
 
-export function TopNav({ title, menuOpen, onMenuClick }: TopNavProps) {
+export function TopNav({ title, menuOpen, theme, onToggleTheme, onMenuClick }: TopNavProps) {
   const { user, workspace, logout } = useAuth();
   const navigate = useNavigate();
   const [menuOpenAccount, setMenuOpenAccount] = useState(false);
@@ -81,6 +83,14 @@ export function TopNav({ title, menuOpen, onMenuClick }: TopNavProps) {
 
       <div className="topnav__right">
         <WorkspaceSearch />
+        <button
+          type="button"
+          className="topnav__icon-btn"
+          onClick={onToggleTheme}
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        >
+          <NavIcon name={theme === "dark" ? "sun" : "moon"} size={17} />
+        </button>
         <NotificationBell />
 
         <div className="topnav__account" ref={menuRef}>
