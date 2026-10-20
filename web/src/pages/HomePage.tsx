@@ -143,7 +143,11 @@ export function HomePage() {
 
       <footer className="home-footer">
         <span>Harbor AI</span>
-        <Link to="/login">Sign in</Link>
+        <span className="home-footer__links">
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/terms">Terms</Link>
+          <Link to="/login">Sign in</Link>
+        </span>
       </footer>
     </div>
   );

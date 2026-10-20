@@ -312,6 +312,80 @@ em {
   text-decoration: underline;
 }
 
+.home-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+/* ---------- Public legal pages ---------- */
+
+.legal {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+.legal__brand {
+  margin: 0 0 1.5rem;
+  font-weight: 600;
+}
+
+.legal__brand a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.legal h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.legal h2 {
+  margin: 2rem 0 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.legal__meta,
+.legal p,
+.legal li {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.legal__meta {
+  margin-top: 0;
+  font-size: 0.9rem;
+}
+
+.legal ul {
+  margin: 0.5rem 0 1rem;
+  padding-left: 1.25rem;
+}
+
+.legal a {
+  color: var(--accent);
+}
+
+.legal__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.legal__contact {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+
 @media (max-width: 900px) {
   .home-hero {
     grid-template-columns: 1fr;
