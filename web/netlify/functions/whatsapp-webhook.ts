@@ -11,6 +11,11 @@
 import type { Config, Context } from "@netlify/functions";
 import { withObservability } from "./_shared/observability.ts";
 import { createId } from "./_shared/auth-crypto.ts";
+import {
+  netlifyBackgroundFunctionUrl,
+  summarizeHttpErrorBody,
+  WHATSAPP_BACKGROUND_FUNCTION,
+} from "./_shared/background-dispatch.ts";
 import { getConfig, getSiteUrl, isProduction } from "./_shared/config.ts";
 import {
   logWhatsAppWebhookEvent,
@@ -28,31 +33,61 @@ function getAppSecret(): string {
 }
 
 async function forwardToBackground(messages: WhatsAppIncomingMessage[]): Promise<void> {
-  if (messages.length === 0) return;
+  if (messages.length === 0) {
+    console.warn("whatsapp webhook: no messages to dispatch");
+    return;
+  }
 
-  const target = new URL("/internal/whatsapp/process", getSiteUrl()).toString();
+  // Custom paths on a background function are not the invoke URL. Netlify only
+  // runs the function at /.netlify/functions/<file>-background and answers
+  // other paths with its HTML 404, which never shows up as an invocation.
+  const target = netlifyBackgroundFunctionUrl(getSiteUrl(), WHATSAPP_BACKGROUND_FUNCTION);
   const secret = getConfig().app.internalWebhookSecret;
+  const phoneNumberIds = [...new Set(messages.map((message) => message.phoneNumberId))].join(",");
+
+  if (!secret && isProduction()) {
+    console.error(
+      "whatsapp background dispatch: INTERNAL_WEBHOOK_SECRET is not set in this function context; the background function will refuse the call",
+    );
+  }
 
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (secret) headers["x-internal-secret"] = secret;
 
+  console.info(
+    `whatsapp background dispatch -> ${target} messages=${messages.length} phone_number_id=${phoneNumberIds} secret=${secret ? "present" : "missing"}`,
+  );
+
   try {
-    // Background functions return 202 immediately, so awaiting this call is
-    // effectively awaiting the round trip to Netlify's edge — cheap. We do
-    // wait for the response so an internal delivery failure surfaces in
-    // logs; we never block on the heavy pipeline itself.
+    // Background functions return 202 immediately. Waiting here is only the
+    // edge round trip, not the AI or Graph send.
     const response = await fetch(target, {
       method: "POST",
       headers,
       body: JSON.stringify({ messages }),
     });
-    if (!response.ok && response.status !== 202) {
-      console.warn(
-        `whatsapp background dispatch returned ${response.status}: ${await response.text().catch(() => "")}`,
-      );
+    const body = await response.text().catch(() => "");
+    const summary = summarizeHttpErrorBody(body);
+    const accepted = response.status === 202 || (response.ok && !summary.startsWith("HTML"));
+    if (!accepted) {
+      const errorMessage =
+        `background dispatch failed status=${response.status} url=${target} body=${summary || "(empty)"}`;
+      console.error(`whatsapp ${errorMessage}`);
+      await logWhatsAppWebhookEvent({
+        id: createId("walog"),
+        phoneNumberId: messages[0]?.phoneNumberId,
+        status: "failed",
+        eventType: "dispatch",
+        errorMessage: errorMessage.slice(0, 500),
+        payload: { messageCount: messages.length, phoneNumberIds },
+      }).catch((logError) => {
+        console.error("whatsapp background dispatch: failed to write webhook log", logError);
+      });
+      return;
     }
+    console.info(`whatsapp background dispatch accepted status=${response.status} url=${target}`);
   } catch (error) {
-    console.error("Failed to dispatch WhatsApp messages to background:", error);
+    console.error(`whatsapp background dispatch threw url=${target}:`, error);
   }
 }
 

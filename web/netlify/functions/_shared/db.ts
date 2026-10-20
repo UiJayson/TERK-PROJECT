@@ -1187,8 +1187,17 @@ export async function claimWhatsAppMessageId(input: {
       )
     `;
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    const code =
+      typeof error === "object" && error && "code" in error
+        ? String((error as { code?: string }).code ?? "")
+        : "";
+    if (code === "23505") return false;
+    console.error(
+      `whatsapp claim message id failed message_id=${input.messageId} phone_number_id=${input.phoneNumberId ?? ""} code=${code || "unknown"}:`,
+      error instanceof Error ? error.message : error,
+    );
+    throw error;
   }
 }
 

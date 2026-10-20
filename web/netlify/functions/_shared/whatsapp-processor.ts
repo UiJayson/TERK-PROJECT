@@ -139,14 +139,32 @@ export function parseIncomingMessages(payload: WhatsAppWebhookPayload): WhatsApp
 }
 
 export async function handleIncomingMessage(message: WhatsAppIncomingMessage): Promise<void> {
-  const match = await findWorkspaceByWhatsAppPhoneNumberId(message.phoneNumberId);
+  let match: Awaited<ReturnType<typeof findWorkspaceByWhatsAppPhoneNumberId>>;
+  try {
+    match = await findWorkspaceByWhatsAppPhoneNumberId(message.phoneNumberId);
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "workspace lookup failed";
+    console.error(
+      `WhatsApp workspace lookup failed phone_number_id=${message.phoneNumberId}: ${errorMessage}`,
+    );
+    await logWhatsAppWebhookEvent({
+      id: createId("walog"),
+      phoneNumberId: message.phoneNumberId,
+      messageId: message.messageId,
+      status: "failed",
+      errorMessage: `workspace lookup failed: ${errorMessage}`,
+      payload: { senderPhone: message.senderPhone },
+    });
+    throw error;
+  }
+
   if (!match) {
     await logWhatsAppWebhookEvent({
       id: createId("walog"),
       phoneNumberId: message.phoneNumberId,
       messageId: message.messageId,
       status: "failed",
-      errorMessage: "No workspace matched phone_number_id",
+      errorMessage: `No workspace matched phone_number_id ${message.phoneNumberId}`,
       payload: { senderPhone: message.senderPhone },
     });
     console.warn(`No workspace for WhatsApp phone number ID: ${message.phoneNumberId}`);
@@ -206,6 +224,9 @@ export async function handleIncomingMessage(message: WhatsAppIncomingMessage): P
 
     const session = await getWhatsAppSession(workspaceId, message.senderPhone);
 
+    console.info(
+      `WhatsApp calling AI workspace=${workspaceId} phone_number_id=${whatsapp.phoneNumberId}`,
+    );
     const result = await processWorkspaceMessage({
       workspaceId,
       message: message.messageText,
@@ -218,6 +239,14 @@ export async function handleIncomingMessage(message: WhatsAppIncomingMessage): P
         ...(message.customerName ? { name: message.customerName } : {}),
       },
     });
+    console.info(
+      `WhatsApp AI reply ready workspace=${workspaceId} phone_number_id=${whatsapp.phoneNumberId} escalated=${result.escalated === true} replyChars=${result.reply.length}`,
+    );
+    if (!result.reply.trim()) {
+      throw new Error(
+        `AI reply was empty for workspace ${workspaceId} phone_number_id=${whatsapp.phoneNumberId}`,
+      );
+    }
 
     if (result.conversation) {
       await saveWhatsAppConversationBlob(workspaceId, result.conversation.id, result.conversation);
@@ -241,7 +270,9 @@ export async function handleIncomingMessage(message: WhatsAppIncomingMessage): P
 
     await waitForHumanDelay(result.reply);
 
-    console.info(`Sending WhatsApp reply to ${message.senderPhone} (workspace ${workspaceId})`);
+    console.info(
+      `Sending WhatsApp reply via Graph v18.0 phone_number_id=${whatsapp.phoneNumberId} workspace=${workspaceId}`,
+    );
     const sendResult = await sendTextMessage(
       message.senderPhone,
       result.reply,

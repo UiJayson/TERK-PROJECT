@@ -28,22 +28,28 @@ function timingSafeEqualStrings(a: string, b: string): boolean {
 
 async function handler(req: Request, _context: Context) {
   if (req.method !== "POST") {
+    console.warn(`whatsapp-process-background: rejected method ${req.method}`);
     return new Response("Method not allowed", { status: 405 });
   }
+
+  console.info("whatsapp-process-background: invoked");
 
   const expectedSecret = getConfig().app.internalWebhookSecret;
   const providedSecret = req.headers.get("x-internal-secret");
 
   if (expectedSecret) {
     if (!providedSecret || !timingSafeEqualStrings(providedSecret, expectedSecret)) {
-      console.warn("whatsapp-process-background: internal secret mismatch");
+      console.error(
+        `whatsapp-process-background: x-internal-secret ${providedSecret ? "mismatch" : "missing"}; refusing request`,
+      );
       return new Response("Forbidden", { status: 403 });
     }
   } else if (isProduction()) {
     // Fail closed in production so nobody can reach this endpoint and drive
     // AI spend + outbound WhatsApp sends without the shared secret.
+    // INTERNAL_WEBHOOK_SECRET is scoped to the Production context.
     console.error(
-      "whatsapp-process-background: INTERNAL_WEBHOOK_SECRET not set — refusing request",
+      "whatsapp-process-background: INTERNAL_WEBHOOK_SECRET not set in this context — refusing request",
     );
     return new Response("Forbidden", { status: 403 });
   }
@@ -57,11 +63,19 @@ async function handler(req: Request, _context: Context) {
     return new Response("Bad Request", { status: 400 });
   }
 
+  const phoneNumberIds = [...new Set(messages.map((message) => message.phoneNumberId))].join(",");
+  console.info(
+    `whatsapp-process-background: handling ${messages.length} message(s) phone_number_id=${phoneNumberIds || "(none)"}`,
+  );
+
   for (const message of messages) {
     try {
       await handleIncomingMessage(message);
     } catch (error) {
-      console.error("WhatsApp message handling failed:", error);
+      console.error(
+        `WhatsApp message handling failed phone_number_id=${message.phoneNumberId} message_id=${message.messageId}:`,
+        error instanceof Error ? error.message : error,
+      );
     }
   }
 
@@ -70,8 +84,9 @@ async function handler(req: Request, _context: Context) {
 
 // `background: true` isn't in @netlify/functions@3.1.10 types yet, but the
 // runtime honors it. Cast keeps the rest of the object type-checked.
+// Invoke at /.netlify/functions/whatsapp-process-background. A custom `path`
+// does not run this background function; Netlify answers that URL with a 404.
 export const config = {
-  path: "/internal/whatsapp/process",
   method: "POST",
   background: true,
 } as Config & { background: true };
