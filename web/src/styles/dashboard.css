@@ -1138,6 +1138,20 @@
   opacity: 0.85;
 }
 
+.conv-message__delivery--failed {
+  color: var(--danger-strong, #9a3412);
+}
+
+.conv-message--staff .conv-message__delivery--failed {
+  color: #ffe8dc;
+}
+
+.conv-message__delivery-error {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
 .conv-message__body {
   margin: 0;
   white-space: pre-wrap;

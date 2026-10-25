@@ -165,6 +165,18 @@ function rowToMessage(msg: Record<string, unknown>): RuntimeMessage {
     content: String(msg.content),
     sentAt: new Date(String(msg.timestamp)).toISOString(),
     handoff: meta.handoff as RuntimeMessage["handoff"],
+    deliveryStatus:
+      msg.delivery_status === "sent" || msg.delivery_status === "failed"
+        ? msg.delivery_status
+        : meta.deliveryStatus === "sent" || meta.deliveryStatus === "failed"
+          ? meta.deliveryStatus
+          : undefined,
+    deliveryError:
+      typeof msg.delivery_error === "string"
+        ? msg.delivery_error
+        : typeof meta.deliveryError === "string"
+          ? meta.deliveryError
+          : undefined,
   };
 }
 
@@ -493,7 +505,7 @@ export async function getConversationById(
     SELECT * FROM messages
     WHERE conversation_id = ${conversationId}
       AND (workspace_id = ${workspaceId} OR workspace_id IS NULL)
-    ORDER BY timestamp ASC
+    ORDER BY timestamp ASC, id ASC
   `;
   return rowToConversation(
     rows[0] as Record<string, unknown>,
@@ -514,7 +526,7 @@ async function loadMessagesByConversation(
     SELECT * FROM messages
     WHERE conversation_id = ANY(${conversationIds})
       AND (workspace_id = ${workspaceId} OR workspace_id IS NULL)
-    ORDER BY conversation_id, timestamp ASC
+    ORDER BY conversation_id, timestamp ASC, id ASC
   `;
   for (const msg of messageRows) {
     const key = String(msg.conversation_id);
@@ -704,11 +716,15 @@ export async function saveMessage(input: {
   agent?: RuntimeMessage["agent"];
   handoff?: RuntimeMessage["handoff"];
   workspaceId: string;
+  deliveryStatus?: RuntimeMessage["deliveryStatus"];
+  deliveryError?: string;
 }): Promise<void> {
   const db = getSql();
   const metadata: Record<string, unknown> = {};
   if (input.agent) metadata.agent = input.agent;
   if (input.handoff) metadata.handoff = input.handoff;
+  if (input.deliveryStatus) metadata.deliveryStatus = input.deliveryStatus;
+  if (input.deliveryError) metadata.deliveryError = input.deliveryError;
 
   // Same INSERT shape as before M2. The workspace check is a separate read so a
   // known conversation id cannot receive another tenant's message.
@@ -720,7 +736,10 @@ export async function saveMessage(input: {
   if (owned.length === 0) return;
 
   await db`
-    INSERT INTO messages (id, conversation_id, workspace_id, role, content, timestamp, metadata)
+    INSERT INTO messages (
+      id, conversation_id, workspace_id, role, content, timestamp, metadata,
+      delivery_status, delivery_error
+    )
     VALUES (
       ${input.id},
       ${input.conversationId},
@@ -728,7 +747,9 @@ export async function saveMessage(input: {
       ${input.role},
       ${input.content},
       ${input.timestamp},
-      ${db.json(metadata as never)}
+      ${db.json(metadata as never)},
+      ${input.deliveryStatus ?? null},
+      ${input.deliveryError ?? null}
     )
     ON CONFLICT (id) DO NOTHING
   `;
@@ -1332,6 +1353,45 @@ export async function setConversationStatus(
   await db`
     UPDATE conversations
     SET status = ${status}, updated_at = ${new Date().toISOString()}
+    WHERE id = ${conversationId} AND workspace_id = ${workspaceId}
+  `;
+}
+
+export async function isEscalationHoldSent(
+  workspaceId: string,
+  conversationId: string,
+): Promise<boolean> {
+  const db = getSql();
+  const rows = await db`
+    SELECT escalation_hold_sent_at
+    FROM conversations
+    WHERE id = ${conversationId} AND workspace_id = ${workspaceId}
+    LIMIT 1
+  `;
+  return Boolean(rows[0]?.escalation_hold_sent_at);
+}
+
+export async function markEscalationHoldSent(
+  workspaceId: string,
+  conversationId: string,
+): Promise<void> {
+  const db = getSql();
+  const now = new Date().toISOString();
+  await db`
+    UPDATE conversations
+    SET escalation_hold_sent_at = ${now}, updated_at = ${now}
+    WHERE id = ${conversationId} AND workspace_id = ${workspaceId}
+  `;
+}
+
+export async function clearEscalationHold(
+  workspaceId: string,
+  conversationId: string,
+): Promise<void> {
+  const db = getSql();
+  await db`
+    UPDATE conversations
+    SET escalation_hold_sent_at = NULL, updated_at = ${new Date().toISOString()}
     WHERE id = ${conversationId} AND workspace_id = ${workspaceId}
   `;
 }

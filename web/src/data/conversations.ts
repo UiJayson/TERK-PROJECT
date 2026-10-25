@@ -25,6 +25,8 @@ export interface ConversationMessage {
     to: ConversationAgent;
     reason: string;
   };
+  deliveryStatus?: "sent" | "failed";
+  deliveryError?: string;
 }
 
 export interface Conversation {

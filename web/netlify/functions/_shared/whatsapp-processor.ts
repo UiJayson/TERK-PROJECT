@@ -242,7 +242,7 @@ export async function handleIncomingMessage(message: WhatsAppIncomingMessage): P
     console.info(
       `WhatsApp AI reply ready workspace=${workspaceId} phone_number_id=${whatsapp.phoneNumberId} escalated=${result.escalated === true} replyChars=${result.reply.length}`,
     );
-    if (!result.reply.trim()) {
+    if (!result.suppressOutbound && !result.reply.trim()) {
       throw new Error(
         `AI reply was empty for workspace ${workspaceId} phone_number_id=${whatsapp.phoneNumberId}`,
       );
@@ -252,35 +252,41 @@ export async function handleIncomingMessage(message: WhatsAppIncomingMessage): P
       await saveWhatsAppConversationBlob(workspaceId, result.conversation.id, result.conversation);
     }
 
+    const history = [
+      ...session.history,
+      { role: "user" as const, content: message.messageText },
+      ...(result.suppressOutbound || !result.reply.trim()
+        ? []
+        : [{ role: "assistant" as const, content: result.reply }]),
+    ].slice(-20);
+
     await saveWhatsAppSession(workspaceId, message.senderPhone, {
       conversationId: result.conversation?.id ?? session.conversationId,
       state: result.state,
-      history: [
-        ...session.history,
-        { role: "user" as const, content: message.messageText },
-        { role: "assistant" as const, content: result.reply },
-      ].slice(-20),
+      history,
     });
 
-    await sendTypingIndicator(
-      message.senderPhone,
-      whatsapp.phoneNumberId,
-      whatsapp.accessToken,
-    );
+    if (!result.suppressOutbound) {
+      await sendTypingIndicator(
+        message.senderPhone,
+        whatsapp.phoneNumberId,
+        whatsapp.accessToken,
+      );
 
-    await waitForHumanDelay(result.reply);
+      await waitForHumanDelay(result.reply);
 
-    console.info(
-      `Sending WhatsApp reply via Graph v18.0 phone_number_id=${whatsapp.phoneNumberId} workspace=${workspaceId}`,
-    );
-    const sendResult = await sendTextMessage(
-      message.senderPhone,
-      result.reply,
-      whatsapp.phoneNumberId,
-      whatsapp.accessToken,
-      { workspaceId, queueOnFailure: true },
-    );
-    console.info(`WhatsApp send complete:`, sendResult.messageId ?? "queued-or-sent");
+      console.info(
+        `Sending WhatsApp reply via Graph v18.0 phone_number_id=${whatsapp.phoneNumberId} workspace=${workspaceId}`,
+      );
+      const sendResult = await sendTextMessage(
+        message.senderPhone,
+        result.reply,
+        whatsapp.phoneNumberId,
+        whatsapp.accessToken,
+        { workspaceId, queueOnFailure: true },
+      );
+      console.info(`WhatsApp send complete:`, sendResult.messageId ?? "queued-or-sent");
+    }
 
     await tryAutoCaptureLead({
       workspaceId,

@@ -18,6 +18,10 @@ import {
   isConversationEscalated,
 } from "./escalation.ts";
 import {
+  ESCALATED_HOLD_REPLY,
+  escalatedInboundPlan,
+} from "./handover.ts";
+import {
   filterVerifiedKnowledge,
   messageNeedsVerifiedFacts,
   SAFE_UNKNOWN_REPLY,
@@ -99,6 +103,8 @@ export interface RuntimeChatResult {
   conversation: RuntimeConversation | null;
   typing_delay_ms: number;
   escalated: boolean;
+  /** When true, the inbound row is already saved and nothing should be sent on WhatsApp. */
+  suppressOutbound?: boolean;
   products?: ProductCard[];
 }
 
@@ -113,9 +119,6 @@ function toProductCards(products: CatalogProduct[]): ProductCard[] {
     stockStatus: product.stockStatus,
   }));
 }
-
-const ESCALATED_HOLD_REPLY =
-  "A team member will continue this conversation shortly. Thank you for your patience.";
 
 function customerFacingEscalationReply(preferred: string): string {
   return preferred === SAFE_UNKNOWN_REPLY ? SAFE_UNKNOWN_REPLY : ESCALATION_REPLY;
@@ -213,8 +216,45 @@ export async function processWorkspaceMessage(input: {
   }
 
   if (await isConversationEscalated(input.workspaceId, input.conversationId)) {
+    const holdAlreadySent = input.conversationId
+      ? await db.isEscalationHoldSent(input.workspaceId, input.conversationId)
+      : false;
+    const plan = escalatedInboundPlan(holdAlreadySent);
+    const conversation = await appendConversationTurn({
+      workspaceId: input.workspaceId,
+      conversationId: input.conversationId,
+      channel,
+      agentUsed: input.state?.active_agent ?? "reception",
+      intent: "human_request",
+      routingReason: "Conversation escalated — awaiting human agent.",
+      customerMessage: input.message,
+      agentReply: plan.reply,
+      collectedFields: input.collectedFields,
+      conversationStatus: "escalated",
+      skipAgentReply: !plan.storeHold,
+    });
+    if (plan.storeHold) {
+      await db.markEscalationHoldSent(input.workspaceId, conversation.id);
+    }
+    if (customerId) {
+      await persistTurn({
+        workspaceId: input.workspaceId,
+        customerId,
+        channel,
+        sessionId: resolveSessionId({
+          channel,
+          customerId,
+          conversationId: conversation.id,
+        }),
+        userMessage: input.message,
+        assistantMessage: plan.storeHold ? ESCALATED_HOLD_REPLY : "",
+        agent: input.state?.active_agent ?? "reception",
+        intent: "human_request",
+        collectedFields: input.collectedFields,
+      });
+    }
     return {
-      reply: ESCALATED_HOLD_REPLY,
+      reply: plan.reply,
       agent: input.state?.active_agent ?? "reception",
       intent: "human_request",
       routing_reason: "Conversation escalated — awaiting human agent.",
@@ -227,9 +267,10 @@ export async function processWorkspaceMessage(input: {
         escalated: true,
       },
       mode: "ai",
-      conversation: null,
-      typing_delay_ms: calculateHumanDelay(ESCALATED_HOLD_REPLY.length),
+      conversation,
+      typing_delay_ms: plan.storeHold ? calculateHumanDelay(ESCALATED_HOLD_REPLY.length) : 0,
       escalated: true,
+      suppressOutbound: plan.suppressOutbound,
     };
   }
 

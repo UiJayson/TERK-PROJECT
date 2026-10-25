@@ -5,7 +5,10 @@ import { apiResponseCache, getOrCompute, invalidateWorkspaceCaches, workspaceCac
 import { cachedJsonResponse } from "./_shared/http-cache.ts";
 import * as db from "./_shared/db.ts";
 import { sanitizeText } from "./_shared/sanitize.ts";
-import { appendStaffReply, listConversationsPage, resumeAssistant } from "./_shared/runtime-store.ts";
+import { appendStaffReply, listConversationsPage, recordAssistantResume, resumeAssistant } from "./_shared/runtime-store.ts";
+import { getWhatsAppSendCredentials } from "./_shared/channels-store.ts";
+import { ASSISTANT_RESUMED_REPLY, deliveryErrorText, planStaffWhatsAppDelivery } from "./_shared/handover.ts";
+import { sendTextMessage } from "./_shared/whatsapp-sender.ts";
 
 const LIST_CACHE_TTL_MS = 5_000; // dedup window: identical requests within 5s share one DB read
 
@@ -65,10 +68,44 @@ async function handler(req: Request, context: Context) {
       return jsonResponse({ error: "Message is required." }, { status: 400 });
     }
 
+    const existing = await db.getConversationById(auth.workspace.id, conversationId);
+    if (!existing) {
+      return jsonResponse({ error: "Conversation not found." }, { status: 404 });
+    }
+    const credentials = await getWhatsAppSendCredentials(auth.workspace.id);
+    const plan = planStaffWhatsAppDelivery({
+      channel: existing.channel,
+      phone: existing.customer.phone,
+      phoneNumberId: credentials?.phoneNumberId,
+      accessToken: credentials?.accessToken,
+    });
+    let deliveryStatus: "sent" | "failed" | undefined;
+    let deliveryError: string | undefined;
+    if (plan.deliver) {
+      try {
+        await sendTextMessage(plan.to, message, plan.phoneNumberId, plan.accessToken, {
+          workspaceId: auth.workspace.id,
+          queueOnFailure: false,
+        });
+        deliveryStatus = "sent";
+        await db.markEscalationHoldSent(auth.workspace.id, conversationId);
+      } catch (error) {
+        deliveryStatus = "failed";
+        deliveryError = deliveryErrorText(error);
+        console.error(`Staff WhatsApp reply failed conversation=${conversationId}: ${deliveryError}`);
+      }
+    } else if ("status" in plan) {
+      deliveryStatus = plan.status;
+      deliveryError = plan.error;
+      console.error(`Staff WhatsApp reply not sent conversation=${conversationId}: ${plan.error}`);
+    }
+
     const saved = await appendStaffReply({
       workspaceId: auth.workspace.id,
       conversationId,
       content: message,
+      deliveryStatus,
+      deliveryError,
     });
     if (!saved) {
       return jsonResponse({ error: "Conversation not found." }, { status: 404 });
@@ -96,6 +133,44 @@ async function handler(req: Request, context: Context) {
     const resumed = await resumeAssistant(auth.workspace.id, conversationId);
     if (!resumed) {
       return jsonResponse({ error: "Conversation not found." }, { status: 404 });
+    }
+    if (resumed.channel === "whatsapp") {
+      const credentials = await getWhatsAppSendCredentials(auth.workspace.id);
+      const plan = planStaffWhatsAppDelivery({
+        channel: resumed.channel,
+        phone: resumed.customer.phone,
+        phoneNumberId: credentials?.phoneNumberId,
+        accessToken: credentials?.accessToken,
+      });
+      let deliveryStatus: "sent" | "failed" | undefined;
+      let deliveryError: string | undefined;
+      if (plan.deliver) {
+        try {
+          await sendTextMessage(
+            plan.to,
+            ASSISTANT_RESUMED_REPLY,
+            plan.phoneNumberId,
+            plan.accessToken,
+            { workspaceId: auth.workspace.id, queueOnFailure: false },
+          );
+          deliveryStatus = "sent";
+        } catch (error) {
+          deliveryStatus = "failed";
+          deliveryError = deliveryErrorText(error);
+          console.error(`Resume WhatsApp note failed conversation=${conversationId}: ${deliveryError}`);
+        }
+      } else if ("status" in plan) {
+        deliveryStatus = plan.status;
+        deliveryError = plan.error;
+      }
+      if (deliveryStatus) {
+        await recordAssistantResume({
+          workspaceId: auth.workspace.id,
+          conversationId,
+          deliveryStatus,
+          deliveryError,
+        });
+      }
     }
     return jsonResponse({ ok: true, conversationId, status: "open" });
   }

@@ -2,6 +2,10 @@ import { createId } from "./auth-crypto.ts";
 import { PLANS, planMrr, type PlanId } from "./billing-plans.ts";
 import { invalidateWorkspaceCaches } from "./cache.ts";
 import * as db from "./db.ts";
+import {
+  ASSISTANT_RESUMED_REPLY,
+  messageTimestamps,
+} from "./handover.ts";
 import { getUsageSnapshot } from "./usage-limits.ts";
 import type { AgentRole, Intent } from "./types.ts";
 
@@ -27,6 +31,8 @@ export interface RuntimeMessage {
   content: string;
   sentAt: string;
   handoff?: MessageHandoffMeta;
+  deliveryStatus?: "sent" | "failed";
+  deliveryError?: string;
 }
 
 export interface RuntimeConversation {
@@ -183,8 +189,13 @@ export async function appendConversationTurn(input: {
   handoffMeta?: MessageHandoffMeta;
   collectedFields?: Record<string, string>;
   conversationStatus?: RuntimeConversation["conversationStatus"];
+  /** Save the customer row only. Used when a paused thread should not get another assistant line. */
+  skipAgentReply?: boolean;
+  deliveryStatus?: RuntimeMessage["deliveryStatus"];
+  deliveryError?: string;
 }): Promise<RuntimeConversation> {
-  const now = new Date().toISOString();
+  const stamps = messageTimestamps();
+  const now = stamps.customer;
 
   const customerName =
     input.collectedFields?.name ||
@@ -247,16 +258,21 @@ export async function appendConversationTurn(input: {
       id: createId("msg"),
       role: "customer",
       content: input.customerMessage,
-      sentAt: now,
+      sentAt: stamps.customer,
     },
-    {
+  ];
+
+  if (!input.skipAgentReply) {
+    newMessages.push({
       id: createId("msg"),
       role: "agent",
       agent: input.agentUsed,
       content: input.agentReply,
-      sentAt: now,
-    },
-  ];
+      sentAt: stamps.followUp,
+      deliveryStatus: input.deliveryStatus,
+      deliveryError: input.deliveryError,
+    });
+  }
 
   if (input.handoffReason || input.handoffMeta) {
     const fromAgent = input.handoffMeta?.from ?? input.agentUsed;
@@ -266,7 +282,7 @@ export async function appendConversationTurn(input: {
       id: createId("msg"),
       role: "system",
       content: `${AGENT_DISPLAY_NAMES[fromAgent]} handed off to ${AGENT_DISPLAY_NAMES[toAgent]}: ${reason}`,
-      sentAt: now,
+      sentAt: new Date(Date.parse(stamps.followUp) + 1).toISOString(),
       handoff: input.handoffMeta ?? { from: fromAgent, to: toAgent, reason },
     });
   }
@@ -284,6 +300,8 @@ export async function appendConversationTurn(input: {
       timestamp: message.sentAt,
       agent: message.agent,
       handoff: message.handoff,
+      deliveryStatus: message.deliveryStatus,
+      deliveryError: message.deliveryError,
     });
   }
 
@@ -363,6 +381,8 @@ export async function appendStaffReply(input: {
   workspaceId: string;
   conversationId: string;
   content: string;
+  deliveryStatus?: RuntimeMessage["deliveryStatus"];
+  deliveryError?: string;
 }): Promise<RuntimeMessage | null> {
   const conversation = await db.getConversationById(input.workspaceId, input.conversationId);
   if (!conversation) return null;
@@ -373,6 +393,8 @@ export async function appendStaffReply(input: {
     role: "staff",
     content: input.content,
     sentAt: now,
+    deliveryStatus: input.deliveryStatus,
+    deliveryError: input.deliveryError,
   };
 
   conversation.messages.push(message);
@@ -389,6 +411,8 @@ export async function appendStaffReply(input: {
     role: message.role,
     content: message.content,
     timestamp: message.sentAt,
+    deliveryStatus: message.deliveryStatus,
+    deliveryError: message.deliveryError,
   });
   invalidateWorkspaceCaches(input.workspaceId);
   return message;
@@ -398,12 +422,52 @@ export async function appendStaffReply(input: {
 export async function resumeAssistant(
   workspaceId: string,
   conversationId: string,
-): Promise<boolean> {
+): Promise<RuntimeConversation | null> {
   const conversation = await db.getConversationById(workspaceId, conversationId);
-  if (!conversation) return false;
+  if (!conversation) return null;
   await db.setConversationStatus(workspaceId, conversationId, "open");
+  await db.clearEscalationHold(workspaceId, conversationId);
   invalidateWorkspaceCaches(workspaceId);
-  return true;
+  conversation.conversationStatus = "open";
+  return conversation;
+}
+
+export async function recordAssistantResume(input: {
+  workspaceId: string;
+  conversationId: string;
+  deliveryStatus?: RuntimeMessage["deliveryStatus"];
+  deliveryError?: string;
+}): Promise<RuntimeMessage | null> {
+  const conversation = await db.getConversationById(input.workspaceId, input.conversationId);
+  if (!conversation) return null;
+  const now = new Date().toISOString();
+  const message: RuntimeMessage = {
+    id: createId("msg"),
+    role: "agent",
+    agent: "reception",
+    content: ASSISTANT_RESUMED_REPLY,
+    sentAt: now,
+    deliveryStatus: input.deliveryStatus,
+    deliveryError: input.deliveryError,
+  };
+  conversation.messages.push(message);
+  conversation.preview = message.content.slice(0, 120);
+  conversation.updatedAt = now;
+  conversation.conversationStatus = "open";
+  await db.saveConversation(conversation);
+  await db.saveMessage({
+    id: message.id,
+    conversationId: conversation.id,
+    workspaceId: conversation.workspaceId,
+    role: message.role,
+    content: message.content,
+    timestamp: message.sentAt,
+    agent: message.agent,
+    deliveryStatus: message.deliveryStatus,
+    deliveryError: message.deliveryError,
+  });
+  invalidateWorkspaceCaches(input.workspaceId);
+  return message;
 }
 
 export async function getAnalyticsSummary(workspaceId: string) {
