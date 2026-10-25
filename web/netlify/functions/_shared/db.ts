@@ -1137,6 +1137,7 @@ export async function findChannelConfigByWhatsAppPhoneNumberId(phoneNumberId: st
   const rows = await db`
     SELECT workspace_id, whatsapp FROM channel_configs
     WHERE whatsapp->>'phoneNumberId' = ${phoneNumberId}
+    ORDER BY workspace_id ASC
     LIMIT 1
   `;
   if (rows.length === 0 || !rows[0].whatsapp) return null;
@@ -1220,6 +1221,14 @@ export async function claimWhatsAppMessageId(input: {
     );
     throw error;
   }
+}
+
+export async function releaseWhatsAppMessageId(messageId: string): Promise<void> {
+  const db = getSql();
+  await db`
+    DELETE FROM whatsapp_processed_messages
+    WHERE message_id = ${messageId}
+  `;
 }
 
 export async function logWhatsAppWebhookEvent(input: {

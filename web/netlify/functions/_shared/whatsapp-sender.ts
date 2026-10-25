@@ -1,7 +1,4 @@
-import { createId } from "./auth-crypto.ts";
-import * as db from "./db.ts";
-
-const GRAPH_API_VERSION = "v18.0";
+import { GRAPH_API_VERSION } from "./whatsapp.ts";
 
 export interface WhatsAppSendResult {
   messageId?: string;
@@ -31,6 +28,26 @@ export class WhatsAppSenderError extends Error {
   get isServerError(): boolean {
     return this.status >= 500;
   }
+
+  get failureClass(): "permanent" | "retryable" {
+    return classifyWhatsAppStatus(this.status);
+  }
+
+  get isRetryable(): boolean {
+    return this.failureClass === "retryable";
+  }
+}
+
+export function classifyWhatsAppStatus(status: number): "permanent" | "retryable" {
+  if (status === 429 || status >= 500) return "retryable";
+  return "permanent";
+}
+
+export function shouldReleaseWhatsAppClaim(input: {
+  sent: boolean;
+  failureClass: "permanent" | "retryable";
+}): boolean {
+  return !input.sent && input.failureClass === "retryable";
 }
 
 function graphUrl(phoneNumberId: string): string {
@@ -68,23 +85,6 @@ async function postMessage(
   });
 }
 
-export async function queuePendingMessage(input: {
-  workspaceId: string;
-  toPhone: string;
-  messageText: string;
-  phoneNumberId: string;
-  errorMessage: string;
-}): Promise<void> {
-  await db.insertPendingMessage({
-    id: createId("pmsg"),
-    workspaceId: input.workspaceId,
-    toPhone: input.toPhone,
-    messageText: input.messageText,
-    phoneNumberId: input.phoneNumberId,
-    errorMessage: input.errorMessage,
-  });
-}
-
 async function executeWithRetries(
   phoneNumberId: string,
   accessToken: string,
@@ -105,8 +105,10 @@ async function executeWithRetries(
 
     const error = await parseApiError(response);
 
-    if (error.isTokenExpired) {
-      console.error("WhatsApp token expired");
+    if (classifyWhatsAppStatus(error.status) === "permanent") {
+      console.error(
+        `WhatsApp permanent failure status=${error.status} code=${error.code ?? "none"} (${logContext})`,
+      );
       throw error;
     }
 
@@ -135,7 +137,6 @@ export async function sendTextMessage(
   text: string,
   phoneNumberId: string,
   accessToken: string,
-  options?: { workspaceId?: string; queueOnFailure?: boolean },
 ): Promise<WhatsAppSendResult> {
   const body = {
     messaging_product: "whatsapp",
@@ -145,27 +146,7 @@ export async function sendTextMessage(
     text: { body: text, preview_url: false },
   };
 
-  try {
-    return await executeWithRetries(phoneNumberId, accessToken, body, `text to ${toPhone}`);
-  } catch (error) {
-    if (
-      options?.queueOnFailure &&
-      options.workspaceId &&
-      error instanceof WhatsAppSenderError &&
-      error.isServerError
-    ) {
-      await queuePendingMessage({
-        workspaceId: options.workspaceId,
-        toPhone,
-        messageText: text,
-        phoneNumberId,
-        errorMessage: error.message,
-      });
-      console.warn(`WhatsApp message queued for retry (workspace ${options.workspaceId})`);
-      return {};
-    }
-    throw error;
-  }
+  return executeWithRetries(phoneNumberId, accessToken, body, `text to ${toPhone}`);
 }
 
 export async function sendTypingIndicator(

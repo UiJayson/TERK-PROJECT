@@ -592,4 +592,4 @@ export async function saveInstagramConversationBlob(
   await db.saveConversation(conversation);
 }
 
-export { claimWhatsAppMessageId, logWhatsAppWebhookEvent } from "./db.ts";
+export { claimWhatsAppMessageId, releaseWhatsAppMessageId, logWhatsAppWebhookEvent } from "./db.ts";

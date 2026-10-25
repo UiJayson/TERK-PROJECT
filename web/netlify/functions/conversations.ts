@@ -83,10 +83,7 @@ async function handler(req: Request, context: Context) {
     let deliveryError: string | undefined;
     if (plan.deliver) {
       try {
-        await sendTextMessage(plan.to, message, plan.phoneNumberId, plan.accessToken, {
-          workspaceId: auth.workspace.id,
-          queueOnFailure: false,
-        });
+        await sendTextMessage(plan.to, message, plan.phoneNumberId, plan.accessToken);
         deliveryStatus = "sent";
         await db.markEscalationHoldSent(auth.workspace.id, conversationId);
       } catch (error) {
@@ -151,7 +148,6 @@ async function handler(req: Request, context: Context) {
             ASSISTANT_RESUMED_REPLY,
             plan.phoneNumberId,
             plan.accessToken,
-            { workspaceId: auth.workspace.id, queueOnFailure: false },
           );
           deliveryStatus = "sent";
         } catch (error) {
