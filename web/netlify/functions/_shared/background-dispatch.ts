@@ -15,3 +15,9 @@ export function summarizeHttpErrorBody(body: string): string {
   }
   return compact.slice(0, 200);
 }
+
+/** Meta retries non-2xx. A failed handoff must not look like success. */
+export function webhookStatusForDispatch(accepted: boolean, messageCount: number): number {
+  if (messageCount === 0 || accepted) return 200;
+  return 503;
+}

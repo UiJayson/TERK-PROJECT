@@ -76,8 +76,16 @@ export function ConversationDetail({
           >
             <header className="conv-message__meta">
               <span>{speaker(conversation, message.role)}</span>
+              {message.deliveryStatus ? (
+                <span className={`conv-message__delivery conv-message__delivery--${message.deliveryStatus}`}>
+                  {message.deliveryStatus === "sent" ? "Sent" : "Not sent"}
+                </span>
+              ) : null}
             </header>
             <p className="conv-message__body">{message.content}</p>
+            {message.deliveryStatus === "failed" && message.deliveryError ? (
+              <p className="conv-message__delivery-error">{message.deliveryError}</p>
+            ) : null}
           </article>
         ))}
       </div>

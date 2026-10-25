@@ -12,7 +12,9 @@ export type EscalationReason =
   | "low_confidence"
   | "repeated_question"
   | "profanity"
-  | "escalation_intent";
+  | "escalation_intent"
+  | "missing_knowledge"
+  | "ai_unavailable";
 
 export interface EscalationTrigger {
   reason: EscalationReason;

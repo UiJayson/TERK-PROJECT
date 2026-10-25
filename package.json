@@ -12,7 +12,7 @@
     "test:embed": "tsx web/src/tests/embed-security/embed-security.test.ts",
     "test:kernel": "tsx tests/kernel-modules.test.ts",
     "test:retrieval": "tsx tests/retrieval-router.test.ts",
-    "test:all": "tsx web/tests/security.test.ts && tsx web/tests/tenant-isolation.test.ts && tsx web/tests/logger-redaction.test.ts && tsx web/tests/performance.test.ts && tsx web/src/tests/embed-security/embed-security.test.ts && tsx tests/kernel-modules.test.ts && tsx tests/retrieval-router.test.ts && tsx web/tests/tenant-modules-schema.test.ts && tsx web/tests/setup-knowledge.test.ts && tsx web/tests/whatsapp-background-dispatch.test.ts",
+    "test:all": "tsx web/tests/security.test.ts && tsx web/tests/tenant-isolation.test.ts && tsx web/tests/logger-redaction.test.ts && tsx web/tests/performance.test.ts && tsx web/src/tests/embed-security/embed-security.test.ts && tsx tests/kernel-modules.test.ts && tsx tests/retrieval-router.test.ts && tsx web/tests/tenant-modules-schema.test.ts && tsx web/tests/setup-knowledge.test.ts && tsx web/tests/whatsapp-background-dispatch.test.ts && tsx web/tests/reply-policy.test.ts && tsx web/tests/handover.test.ts && tsx web/tests/pilot-access.test.ts",
     "loadtest": "node scripts/load-test.mjs",
     "health-check": "node scripts/health-check.mjs",
     "backup:db": "node scripts/backup-database.mjs",

@@ -14,6 +14,7 @@ import { createId } from "./_shared/auth-crypto.ts";
 import {
   netlifyBackgroundFunctionUrl,
   summarizeHttpErrorBody,
+  webhookStatusForDispatch,
   WHATSAPP_BACKGROUND_FUNCTION,
 } from "./_shared/background-dispatch.ts";
 import { getConfig, getSiteUrl, isProduction } from "./_shared/config.ts";
@@ -32,10 +33,10 @@ function getAppSecret(): string {
   return getConfig().whatsapp.appSecret ?? "";
 }
 
-async function forwardToBackground(messages: WhatsAppIncomingMessage[]): Promise<void> {
+async function forwardToBackground(messages: WhatsAppIncomingMessage[]): Promise<boolean> {
   if (messages.length === 0) {
     console.warn("whatsapp webhook: no messages to dispatch");
-    return;
+    return true;
   }
 
   // Custom paths on a background function are not the invoke URL. Netlify only
@@ -83,11 +84,13 @@ async function forwardToBackground(messages: WhatsAppIncomingMessage[]): Promise
       }).catch((logError) => {
         console.error("whatsapp background dispatch: failed to write webhook log", logError);
       });
-      return;
+      return false;
     }
     console.info(`whatsapp background dispatch accepted status=${response.status} url=${target}`);
+    return true;
   } catch (error) {
     console.error(`whatsapp background dispatch threw url=${target}:`, error);
+    return false;
   }
 }
 
@@ -145,9 +148,9 @@ async function handler(req: Request, _context: Context) {
       // Fan out to the background function. Handoff is fast (fetch to
       // Netlify's edge), so we can await it and still return 200 to Meta
       // well before the sync timeout.
-      await forwardToBackground(messages);
-
-      return new Response("OK", { status: 200 });
+      const accepted = await forwardToBackground(messages);
+      const status = webhookStatusForDispatch(accepted, messages.length);
+      return new Response(status === 200 ? "OK" : "Dispatch failed", { status });
     } catch (error) {
       console.error("WhatsApp webhook error:", error);
       await logWhatsAppWebhookEvent({

@@ -16,6 +16,7 @@ import {
   handleIncomingMessage,
   type WhatsAppIncomingMessage,
 } from "./_shared/whatsapp-processor.ts";
+import { WhatsAppSenderError } from "./_shared/whatsapp-sender.ts";
 
 function timingSafeEqualStrings(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -69,13 +70,25 @@ async function handler(req: Request, _context: Context) {
   );
 
   for (const message of messages) {
-    try {
-      await handleIncomingMessage(message);
-    } catch (error) {
-      console.error(
-        `WhatsApp message handling failed phone_number_id=${message.phoneNumberId} message_id=${message.messageId}:`,
-        error instanceof Error ? error.message : error,
-      );
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        await handleIncomingMessage(message);
+        break;
+      } catch (error) {
+        const retryable = !(error instanceof WhatsAppSenderError) || error.isRetryable;
+        const detail =
+          error instanceof WhatsAppSenderError
+            ? `status=${error.status} code=${error.code ?? "none"}`
+            : error instanceof Error
+              ? error.message
+              : "unknown error";
+        console.error(
+          `WhatsApp message handling failed phone_number_id=${message.phoneNumberId} message_id=${message.messageId} attempt=${attempt} retryable=${retryable}: ${detail}`,
+        );
+        if (!retryable || attempt === maxAttempts) break;
+        await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+      }
     }
   }
 

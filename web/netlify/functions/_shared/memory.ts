@@ -568,6 +568,8 @@ async function persistTurnInDb(input: {
     input.sessionId,
   );
 
+  if (!input.assistantMessage.trim()) return;
+
   await storeMessage(
     input.customerId,
     input.workspaceId,

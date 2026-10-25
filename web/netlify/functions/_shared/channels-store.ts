@@ -251,6 +251,16 @@ async function saveChannels(workspaceId: string, data: ChannelsData): Promise<vo
   });
 }
 
+export async function getWhatsAppSendCredentials(
+  workspaceId: string,
+): Promise<{ phoneNumberId: string; accessToken: string } | null> {
+  const data = await loadChannels(workspaceId);
+  const phoneNumberId = data.whatsapp?.phoneNumberId?.trim() ?? "";
+  const accessToken = resolveAccessToken(data.whatsapp);
+  if (!phoneNumberId || !accessToken) return null;
+  return { phoneNumberId, accessToken };
+}
+
 export async function getChannelsStatus(workspaceId: string): Promise<PublicChannelsStatus> {
   const data = await loadChannels(workspaceId);
   const lastWebhookAt = await db.getLastWhatsAppWebhookAt(workspaceId);
@@ -582,4 +592,4 @@ export async function saveInstagramConversationBlob(
   await db.saveConversation(conversation);
 }
 
-export { claimWhatsAppMessageId, logWhatsAppWebhookEvent } from "./db.ts";
+export { claimWhatsAppMessageId, releaseWhatsAppMessageId, logWhatsAppWebhookEvent } from "./db.ts";

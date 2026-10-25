@@ -14,14 +14,16 @@ import {
   getWhatsAppSession,
   logWhatsAppWebhookEvent,
   recordWhatsAppChannelError,
+  releaseWhatsAppMessageId,
   saveWhatsAppConversationBlob,
   saveWhatsAppSession,
 } from "./channels-store.ts";
 import { tryAutoCaptureLead } from "./lead-capture.ts";
-import { markMessageRead } from "./whatsapp.ts";
+import { GRAPH_API_VERSION, markMessageRead } from "./whatsapp.ts";
 import {
   sendTextMessage,
   sendTypingIndicator,
+  shouldReleaseWhatsAppClaim,
   WhatsAppSenderError,
 } from "./whatsapp-sender.ts";
 import { waitForHumanDelay } from "./response-delay.ts";
@@ -206,6 +208,7 @@ export async function handleIncomingMessage(message: WhatsAppIncomingMessage): P
     },
   });
 
+  let outboundSent = false;
   try {
     await timedOperation(
       { category: "webhook", operation: "whatsapp_message", workspaceId },
@@ -242,7 +245,7 @@ export async function handleIncomingMessage(message: WhatsAppIncomingMessage): P
     console.info(
       `WhatsApp AI reply ready workspace=${workspaceId} phone_number_id=${whatsapp.phoneNumberId} escalated=${result.escalated === true} replyChars=${result.reply.length}`,
     );
-    if (!result.reply.trim()) {
+    if (!result.suppressOutbound && !result.reply.trim()) {
       throw new Error(
         `AI reply was empty for workspace ${workspaceId} phone_number_id=${whatsapp.phoneNumberId}`,
       );
@@ -252,35 +255,41 @@ export async function handleIncomingMessage(message: WhatsAppIncomingMessage): P
       await saveWhatsAppConversationBlob(workspaceId, result.conversation.id, result.conversation);
     }
 
+    const history = [
+      ...session.history,
+      { role: "user" as const, content: message.messageText },
+      ...(result.suppressOutbound || !result.reply.trim()
+        ? []
+        : [{ role: "assistant" as const, content: result.reply }]),
+    ].slice(-20);
+
     await saveWhatsAppSession(workspaceId, message.senderPhone, {
       conversationId: result.conversation?.id ?? session.conversationId,
       state: result.state,
-      history: [
-        ...session.history,
-        { role: "user" as const, content: message.messageText },
-        { role: "assistant" as const, content: result.reply },
-      ].slice(-20),
+      history,
     });
 
-    await sendTypingIndicator(
-      message.senderPhone,
-      whatsapp.phoneNumberId,
-      whatsapp.accessToken,
-    );
+    if (!result.suppressOutbound) {
+      await sendTypingIndicator(
+        message.senderPhone,
+        whatsapp.phoneNumberId,
+        whatsapp.accessToken,
+      );
 
-    await waitForHumanDelay(result.reply);
+      await waitForHumanDelay(result.reply);
 
-    console.info(
-      `Sending WhatsApp reply via Graph v18.0 phone_number_id=${whatsapp.phoneNumberId} workspace=${workspaceId}`,
-    );
-    const sendResult = await sendTextMessage(
-      message.senderPhone,
-      result.reply,
-      whatsapp.phoneNumberId,
-      whatsapp.accessToken,
-      { workspaceId, queueOnFailure: true },
-    );
-    console.info(`WhatsApp send complete:`, sendResult.messageId ?? "queued-or-sent");
+      console.info(
+        `Sending WhatsApp reply via Graph ${GRAPH_API_VERSION} phone_number_id=${whatsapp.phoneNumberId} workspace=${workspaceId}`,
+      );
+      const sendResult = await sendTextMessage(
+        message.senderPhone,
+        result.reply,
+        whatsapp.phoneNumberId,
+        whatsapp.accessToken,
+      );
+      outboundSent = true;
+      console.info(`WhatsApp send complete:`, sendResult.messageId ?? "sent");
+    }
 
     await tryAutoCaptureLead({
       workspaceId,
@@ -317,6 +326,23 @@ export async function handleIncomingMessage(message: WhatsAppIncomingMessage): P
       if (error.isTokenExpired) {
         console.error("WhatsApp token expired — notify workspace admin via Integrations");
       }
+    }
+
+    const failureClass = error instanceof WhatsAppSenderError ? error.failureClass : "retryable";
+    if (shouldReleaseWhatsAppClaim({ sent: outboundSent, failureClass })) {
+      await releaseWhatsAppMessageId(message.messageId).catch((releaseError) => {
+        console.error(
+          `whatsapp claim release failed message_id=${message.messageId}:`,
+          releaseError instanceof Error ? releaseError.message : releaseError,
+        );
+      });
+      console.error(
+        `whatsapp retryable failure released claim message_id=${message.messageId} class=${failureClass}`,
+      );
+    } else {
+      console.error(
+        `whatsapp failure kept claim message_id=${message.messageId} class=${failureClass} sent=${outboundSent}`,
+      );
     }
 
     await logWhatsAppWebhookEvent({

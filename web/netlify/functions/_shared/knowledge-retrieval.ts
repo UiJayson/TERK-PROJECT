@@ -3,6 +3,7 @@ import {
   searchKnowledge as keywordSearch,
   type KnowledgeSearchResult,
 } from "./knowledge.ts";
+import { containsHarborDemoFacts } from "./reply-policy.ts";
 import { searchKnowledge as semanticSearch } from "./embeddings.ts";
 
 /** Minimum cosine-similarity score to include a semantic chunk (0–1). */
@@ -51,6 +52,7 @@ export async function retrieveKnowledgeForQuery(
   }
 
   const ranked = [...merged.values()]
+    .filter((item) => !containsHarborDemoFacts(`${item.title}\n${item.content}`))
     .sort((a, b) => b.relevanceScore - a.relevanceScore)
     .slice(0, topK);
 

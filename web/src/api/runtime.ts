@@ -47,6 +47,8 @@ export interface RuntimeConversation {
       to: AgentRole;
       reason: string;
     };
+    deliveryStatus?: "sent" | "failed";
+    deliveryError?: string;
   }>;
 }
 
