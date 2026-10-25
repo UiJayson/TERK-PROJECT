@@ -7,6 +7,7 @@ import {
 import * as db from "./db.ts";
 import type { AgentId } from "./auth-types.ts";
 import type { RuntimeChannel } from "./runtime-store.ts";
+import { channelAllowedForPlan, isPilotWhatsAppAllPlans } from "./plan-access.ts";
 
 export interface UsageSnapshot {
   month: string;
@@ -97,7 +98,11 @@ export async function checkUsageLimit(
     };
   }
 
-  if (!planDef.channels.includes(channel)) {
+  if (!channelAllowedForPlan({
+    channel,
+    planChannels: planDef.channels,
+    pilotWhatsAppAllPlans: isPilotWhatsAppAllPlans(),
+  })) {
     const upgradePlan: PlanId =
       channel === "whatsapp" ? "growth" : "pro";
     return {

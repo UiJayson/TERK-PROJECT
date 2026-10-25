@@ -63,10 +63,11 @@ import {
   toRoutingDecision,
 } from "./orchestrator.ts";
 import { isAIEngineConfigured } from "./ai-engine.ts";
+import { notifyBusinessOwner } from "./notifications.ts";
+import { customerBillingBlock } from "./plan-access.ts";
 import {
   checkSubscription,
   recordMessageUsage,
-  upgradePromptReply,
 } from "./billing-gate.ts";
 import {
   appendConversationTurn,
@@ -171,23 +172,59 @@ export async function processWorkspaceMessage(input: {
 
   const usageCheck = await checkSubscription(input.workspaceId, channel);
   if (!usageCheck.allowed) {
-    const reply = upgradePromptReply(usageCheck.reason ?? "Upgrade to continue.");
+    const reason = usageCheck.reason ?? "Usage limit reached";
+    console.error(
+      `billing_blocked workspace=${input.workspaceId} channel=${channel} reason=${reason}`,
+    );
+    try {
+      await notifyBusinessOwner({
+        workspaceId: input.workspaceId,
+        type: "escalation",
+        title: "A customer message was not auto-replied",
+        body: reason,
+        channel,
+        customerName: input.collectedFields?.name,
+        metadata: {
+          conversationId: input.conversationId,
+          upgradePlan: usageCheck.upgradePlan,
+        },
+      });
+    } catch (error) {
+      console.error(
+        "billing owner notify failed:",
+        error instanceof Error ? error.message : "notify failed",
+      );
+    }
+    const blocked = customerBillingBlock();
+    const conversation = await appendConversationTurn({
+      workspaceId: input.workspaceId,
+      conversationId: input.conversationId,
+      channel,
+      agentUsed: input.state?.active_agent ?? "reception",
+      intent: "billing_limit",
+      routingReason: reason,
+      customerMessage: input.message,
+      agentReply: "",
+      collectedFields: input.collectedFields,
+      skipAgentReply: true,
+    });
     return {
-      reply,
+      reply: blocked.reply,
       agent: input.state?.active_agent ?? "reception",
       intent: "billing_limit",
-      routing_reason: usageCheck.reason ?? "Usage limit reached",
+      routing_reason: reason,
       handoff: null,
       citations: [],
-      action_log: ["Usage limit reached"],
+      action_log: ["Usage limit reached — owner notified, customer not billed in chat"],
       state: {
         active_agent: input.state?.active_agent ?? "reception",
         last_intent: "billing_limit",
       },
       mode: "ai",
-      conversation: null,
-      typing_delay_ms: calculateHumanDelay(reply.length),
+      conversation,
+      typing_delay_ms: 0,
       escalated: false,
+      suppressOutbound: blocked.suppressOutbound,
     };
   }
 

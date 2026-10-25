@@ -20,11 +20,9 @@ export const hiddenNavPaths = new Set<string>([
   "/app/analytics",
   "/app/leads",
   "/app/channels",
-  "/app/onboarding",
   "/app/validation",
   "/app/deployment",
   "/app/modules",
-  "/app/integrations",
   "/app/billing",
   "/app/system-health",
   "/app/admin/health",
@@ -33,7 +31,7 @@ export const hiddenNavPaths = new Set<string>([
 /** Product Catalog, Marketing, BI, and Workflows on My Agents. */
 export const showExtraAgentTabs = false;
 
-/** Four places. The test chat lives on Home. */
+/** Four places on the phone bar. Setup and WhatsApp stay in the sidebar for owner and admin. */
 const primaryNav: NavItem[] = [
   { label: "Home", path: "/app", icon: "home" },
   { label: "Chats", path: "/app/conversations", icon: "chat" },
@@ -41,16 +39,19 @@ const primaryNav: NavItem[] = [
   { label: "Account", path: "/app/settings", icon: "gear" },
 ];
 
+const ownerSetupNav: NavItem[] = [
+  { label: "Setup", path: "/app/onboarding", icon: "book", roles: ["owner", "admin"] },
+  { label: "WhatsApp", path: "/app/integrations", icon: "whatsapp", roles: ["owner", "admin"] },
+];
+
 /** Titles for routes that stay reachable by URL but are not in the nav. */
 const hiddenRouteTitles: NavItem[] = [
   { label: "Analytics", path: "/app/analytics", icon: "chart" },
   { label: "Leads", path: "/app/leads", icon: "users" },
   { label: "Channels", path: "/app/channels", icon: "channels" },
-  { label: "Onboarding", path: "/app/onboarding", icon: "book" },
   { label: "Validation", path: "/app/validation", icon: "chat" },
   { label: "Deployment", path: "/app/deployment", icon: "spark" },
   { label: "Modules", path: "/app/modules", icon: "plug" },
-  { label: "Integrations", path: "/app/integrations", icon: "plug" },
   { label: "Billing", path: "/app/billing", icon: "card" },
   { label: "System Health", path: "/app/system-health", icon: "spark" },
   { label: "Admin Health", path: "/app/admin/health", icon: "spark" },
@@ -59,10 +60,10 @@ const hiddenRouteTitles: NavItem[] = [
 ];
 
 /** Flat sidebar. An empty section label keeps the list from looking like an ops console. */
-export const navSections: NavSection[] = [{ label: "", items: primaryNav }];
+export const navSections: NavSection[] = [{ label: "", items: [...primaryNav, ...ownerSetupNav] }];
 
-/** Flat list (used for page titles and the mobile drawer). */
-export const appNavItems: NavItem[] = primaryNav;
+/** Flat list (used for page titles and the mobile drawer search). */
+export const appNavItems: NavItem[] = [...primaryNav, ...ownerSetupNav];
 
 /** Mobile bottom navigation matches the four primary places. */
 export const bottomNavItems: NavItem[] = primaryNav;
