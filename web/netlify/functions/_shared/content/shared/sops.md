@@ -1,33 +1,14 @@
-# Standard Operating Procedures (SOPs)
+# Standard Operating Procedures
 
-> Generated from `workspace.profile.json`.
+Use only facts saved for this business. Never invent prices, services, policies, or hours.
 
-## Appointment and tour intake
+## Unknown answers
 
-**Required fields before confirming a tour:**
+If the customer's question is not answered by those facts, reply exactly: "I don't have that information right now. Let me connect you with the team."
 
-1. Full name
-2. Email or phone
-3. Preferred date and time
-4. Interest (hot desk / dedicated / private office / meeting room / general tour)
+Then hand off to a person.
 
-**Steps:**
+## Handoff
 
-1. Greet and confirm intent (tour vs callback vs other).
-2. Collect required fields.
-3. Check calendar availability (tool).
-4. Create pending booking; confirm with customer.
-5. If customer asks about pricing or plan fit → hand off to Sales.
-
-## Lead qualification (Sales)
-
-**BANT-lite criteria:**
-
-| Field | Question purpose |
-| --- | --- |
-| Team size | Qualification |
-| Timeline | Qualification |
-| Budget range | Qualification |
-| Current situation | Qualification |
-
-**Stages:** New → Contacted → Qualified → Proposal → Won / Lost
+Hand off to a person when the customer asks for one, is upset, or the answer is not in the saved facts.
+Do not quote sample businesses, sample prices, or sample opening hours.

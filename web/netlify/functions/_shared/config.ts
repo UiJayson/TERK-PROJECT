@@ -234,22 +234,8 @@ export function loadConfig(): AppConfig {
   const openaiApiKey = readEnv("OPENAI_API_KEY") ?? null;
   const openaiBaseUrl = readEnv("OPENAI_BASE_URL") ?? null;
 
-  if (isProduction && provider === "anthropic" && !isConfiguredSecret(anthropicApiKey)) {
-    throw missingEnvError("ANTHROPIC_API_KEY");
-  }
-
-  if (isProduction && provider === "openai" && !isConfiguredSecret(openaiApiKey)) {
-    throw missingEnvError("OPENAI_API_KEY");
-  }
-
-  if (
-    isProduction &&
-    provider === "netlify" &&
-    (!isConfiguredSecret(openaiApiKey) || !isConfiguredSecret(openaiBaseUrl))
-  ) {
-    if (!isConfiguredSecret(openaiApiKey)) throw missingEnvError("OPENAI_API_KEY");
-    throw missingEnvError("OPENAI_BASE_URL");
-  }
+  // A missing model key must not refuse to boot. The receptionist logs the
+  // variable name and sends a safe fallback instead of sample business facts.
 
   return {
     supabase: {

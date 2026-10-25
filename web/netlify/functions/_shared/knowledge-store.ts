@@ -1,4 +1,3 @@
-import { bundledContent } from "./content-bundle.ts";
 import {
   CORE_SHARED_FILES,
   SHARED_FILES,
@@ -7,6 +6,7 @@ import {
 } from "./knowledge-store-types.ts";
 import * as db from "./db.ts";
 import { indexSharedKnowledgeFile } from "./embeddings.ts";
+import { containsHarborDemoFacts, genericSopMarkdown } from "./reply-policy.ts";
 
 export { CORE_SHARED_FILES, SHARED_FILES, type CoreSharedFile, type SharedFile };
 
@@ -16,10 +16,11 @@ export async function getKnowledge(
 ): Promise<string> {
   if (workspaceId) {
     const stored = await db.getKnowledgeFile(workspaceId, filePath);
-    if (stored) return stored;
+    // Untouched sample files are not this tenant's facts.
+    if (stored && !containsHarborDemoFacts(stored)) return stored;
   }
 
-  return bundledContent[filePath] ?? "";
+  return "";
 }
 
 export async function getAllKnowledge(
@@ -57,12 +58,14 @@ export async function setKnowledgeFiles(
   }
 }
 
+/**
+ * Ensures a generic SOP exists. Does not copy the sample Harbor Workspace
+ * bundle into the tenant.
+ */
 export async function seedKnowledgeFromBundle(workspaceId: string): Promise<void> {
-  const files: Record<string, string> = {};
-  for (const file of SHARED_FILES) {
-    files[file] = bundledContent[file] ?? "";
-  }
-  await setKnowledgeFiles(files, workspaceId);
+  const current = await db.getKnowledgeFile(workspaceId, "shared/sops.md");
+  if (current && !containsHarborDemoFacts(current)) return;
+  await setKnowledge("shared/sops.md", genericSopMarkdown(), workspaceId);
 }
 
 export function extractWorkspaceName(companyMarkdown: string): string {

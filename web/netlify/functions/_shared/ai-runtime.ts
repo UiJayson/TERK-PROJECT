@@ -18,6 +18,11 @@ import {
   isConversationEscalated,
 } from "./escalation.ts";
 import {
+  filterVerifiedKnowledge,
+  messageNeedsVerifiedFacts,
+  SAFE_UNKNOWN_REPLY,
+} from "./reply-policy.ts";
+import {
   formatLeadDataForPrompt,
   processLeadQualification,
   isQualifiedLead,
@@ -50,8 +55,10 @@ import {
   resolveNextAgent,
   routeMessage,
   runAgentTurn,
+  logAIConfigError,
   toRoutingDecision,
 } from "./orchestrator.ts";
+import { isAIEngineConfigured } from "./ai-engine.ts";
 import {
   checkSubscription,
   recordMessageUsage,
@@ -109,6 +116,10 @@ function toProductCards(products: CatalogProduct[]): ProductCard[] {
 
 const ESCALATED_HOLD_REPLY =
   "A team member will continue this conversation shortly. Thank you for your patience.";
+
+function customerFacingEscalationReply(preferred: string): string {
+  return preferred === SAFE_UNKNOWN_REPLY ? SAFE_UNKNOWN_REPLY : ESCALATION_REPLY;
+}
 
 function isEnabledAgent(
   agent: AgentRole,
@@ -433,13 +444,81 @@ export async function processWorkspaceMessage(input: {
 
   let retrievedKnowledge: Awaited<ReturnType<typeof retrieveKnowledgeForQuery>> = [];
   try {
-    retrievedKnowledge = await retrieveKnowledgeForQuery(
-      input.workspaceId,
-      input.message,
-      5,
+    retrievedKnowledge = filterVerifiedKnowledge(
+      await retrieveKnowledgeForQuery(input.workspaceId, input.message, 5),
     );
   } catch (error) {
     console.warn("Knowledge retrieval failed:", error);
+  }
+
+  if (messageNeedsVerifiedFacts(input.message) && retrievedKnowledge.length === 0) {
+    if (!isAIEngineConfigured()) logAIConfigError();
+    await escalateConversation({
+      workspaceId: input.workspaceId,
+      conversationId: input.conversationId,
+      customerId: customerId ?? undefined,
+      channel,
+      trigger: {
+        reason: "missing_knowledge",
+        detail: "No verified tenant knowledge matched this question.",
+      },
+      customerMessage: input.message,
+      customerName: memoryContext?.profile.name ?? input.collectedFields?.name,
+    });
+
+    const conversation = await appendConversationTurn({
+      workspaceId: input.workspaceId,
+      conversationId: input.conversationId,
+      channel,
+      agentUsed: "human_review",
+      intent: routing.primary_intent,
+      routingReason: "No verified tenant knowledge for this question",
+      customerMessage: input.message,
+      agentReply: SAFE_UNKNOWN_REPLY,
+      collectedFields: input.collectedFields,
+      conversationStatus: "escalated",
+    });
+
+    if (!customerId && conversation.id) {
+      customerId = `${input.workspaceId}:conv:${conversation.id}`;
+    }
+
+    if (customerId) {
+      await persistTurn({
+        workspaceId: input.workspaceId,
+        customerId,
+        channel,
+        sessionId: resolveSessionId({
+          channel,
+          customerId,
+          conversationId: conversation.id,
+        }),
+        userMessage: input.message,
+        assistantMessage: SAFE_UNKNOWN_REPLY,
+        agent: "human_review",
+        intent: routing.primary_intent,
+        collectedFields: input.collectedFields,
+      });
+    }
+
+    return {
+      reply: SAFE_UNKNOWN_REPLY,
+      agent: "human_review",
+      intent: routing.primary_intent,
+      routing_reason: "No verified tenant knowledge for this question",
+      handoff: null,
+      citations: [],
+      action_log: ["No verified tenant knowledge — escalated"],
+      state: {
+        active_agent: "human_review",
+        last_intent: routing.primary_intent,
+        escalated: true,
+      },
+      mode: "ai",
+      conversation,
+      typing_delay_ms: calculateHumanDelay(SAFE_UNKNOWN_REPLY.length),
+      escalated: true,
+    };
   }
 
   const extraContext =
@@ -543,7 +622,7 @@ export async function processWorkspaceMessage(input: {
       customerMessage: input.message,
       customerName: memoryContext?.profile.name ?? input.collectedFields?.name,
     });
-    reply = ESCALATION_REPLY;
+    reply = customerFacingEscalationReply(reply);
     finalAgent = "human_review";
     escalated = true;
     actionLog = [...actionLog, `Escalated: ${postEscalation.reason}`];
@@ -568,7 +647,7 @@ export async function processWorkspaceMessage(input: {
         customerMessage: input.message,
         customerName: memoryContext?.profile.name ?? input.collectedFields?.name,
       });
-      reply = ESCALATION_REPLY;
+      reply = customerFacingEscalationReply(reply);
       finalAgent = "human_review";
       escalated = true;
     } else if (nextAgent !== activeAgent) {

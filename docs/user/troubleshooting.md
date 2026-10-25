@@ -13,8 +13,8 @@ The knowledge base doesn't contain the fact, or it's worded so retrieval misses 
 2. If the right entry doesn't appear in the top 5: add a dedicated entry whose **title matches the question's language** ("Do you offer refunds?" → title "Refund policy").
 3. If a *wrong* entry appears: edit or delete it — agents trust what retrieval returns.
 
-### Replies say `mode: "mock"` / feel canned (self-hosted)
-No AI provider key is configured. Set `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY` + `AI_PROVIDER=openai`) in the deployment environment and redeploy. Verify with `/.netlify/functions/health` — `services.ai` must be `true`.
+### Replies say the assistant will connect you with the team
+No verified tenant fact matched the question, or no AI provider key is configured. The customer is not given sample business hours or prices. Add the fact under **Knowledge**, and set `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY` with `AI_PROVIDER=openai`) so the model can answer from those facts. Health check: `/.netlify/functions/health` — `services.ai` must be `true`.
 
 ### "Too many messages. Please wait a moment and try again."
 Per-visitor rate limit (30 messages/min/IP) on the chat endpoint. It resets within a minute. If one office/network shares an IP and hits this in normal use, that's expected behavior, not a bug.

@@ -1,4 +1,5 @@
 import { getSql } from "./db.ts";
+import { containsHarborDemoFacts, SAFE_UNKNOWN_REPLY } from "./reply-policy.ts";
 
 export const KNOWLEDGE_ITEM_TYPES = [
   "product",
@@ -104,6 +105,7 @@ export async function searchKnowledge(
       };
     })
     .filter((item) => item.relevanceScore > 0)
+    .filter((item) => !containsHarborDemoFacts(`${item.title}\n${item.content}`))
     .sort((a, b) => b.relevanceScore - a.relevanceScore)
     .slice(0, topK);
 }
@@ -114,8 +116,8 @@ export function formatKnowledgeForPrompt(results: KnowledgeSearchResult[]): stri
       "## Retrieved Knowledge Base",
       "",
       "No relevant knowledge was retrieved for this message.",
-      "Do NOT invent company facts (products, prices, policies, hours).",
-      "Say you do not have that information and offer to connect the customer with the team.",
+      "Never invent prices, services, policies, or hours.",
+      `If the customer asked for a fact, respond exactly: "${SAFE_UNKNOWN_REPLY}" and hand off to human_review.`,
     ].join("\n");
   }
 

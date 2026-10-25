@@ -1,5 +1,6 @@
 import { createId } from "./auth-crypto.ts";
 import { bundledContent } from "./content-bundle.ts";
+import { genericSopMarkdown } from "./reply-policy.ts";
 import { setWorkspaceKnowledgeIds, updateWorkspaceProfile } from "./auth-store.ts";
 import * as db from "./db.ts";
 import {
@@ -94,7 +95,7 @@ export function compileKnowledgeFiles(items: KnowledgeItem[]): Record<string, st
     files[file] = lines.join("\n");
   }
 
-  files["shared/sops.md"] = bundledContent["shared/sops.md"] ?? "# SOPs\n";
+  files["shared/sops.md"] = genericSopMarkdown();
   return files;
 }
 
@@ -193,13 +194,7 @@ export async function saveSetupKnowledge(
 }
 
 export async function listKnowledgeItems(workspaceId: string): Promise<KnowledgeItem[]> {
-  let items = await db.getKnowledgeItems(workspaceId);
-  if (items.length === 0) {
-    items = await persistAndCompile(workspaceId, seedFromBundle());
-    for (const item of items) {
-      void indexItemSafe(workspaceId, item);
-    }
-  }
+  const items = await db.getKnowledgeItems(workspaceId);
   return items.sort((a, b) => a.title.localeCompare(b.title));
 }
 
