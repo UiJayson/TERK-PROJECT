@@ -52,7 +52,8 @@ import {
   ensureKernelBooted,
 } from "./kernel/index.ts";
 import { retrieveTrack1 } from "./onboarding/retrieval/track1-structured.ts";
-import { getWizardStatus } from "./onboarding/wizard/wizard-controller.ts";
+import { loadProfileSnapshot, recordProfileGap } from "./onboarding/profile-store.ts";
+import { toneInstruction } from "./onboarding/profile-interview.ts";
 import {
   collaborate,
   handoffConversation,
@@ -141,7 +142,14 @@ async function buildReceptionExtraContext(
   const leadBlock = memoryContext
     ? formatLeadDataForPrompt(memoryContext.profile.leadData)
     : "";
-  return [calendarBlock, leadBlock].filter(Boolean).join("\n\n");
+  let tone = "";
+  try {
+    const profile = await loadProfileSnapshot(workspaceId);
+    tone = toneInstruction(profile.tone);
+  } catch (error) {
+    console.warn("Business profile tone unavailable:", error);
+  }
+  return [calendarBlock, leadBlock, tone].filter(Boolean).join("\n\n");
 }
 
 export async function processWorkspaceMessage(input: {
@@ -455,19 +463,13 @@ export async function processWorkspaceMessage(input: {
     };
   }
 
-  // Two-track retrieval — Track 1 (structured DB) short-circuit.
-  // Hard rule: refund policy, business hours, pricing, and contacts are ALWAYS
-  // answered from the verified structured DB. No AI, no hallucination. Skipped
-  // on human_review path and while onboarding is incomplete (no data to answer
-  // from yet — falls through to the existing pipeline).
-  // Setup facts are ordinary knowledge items. They are retrieved on the path
-  // below even when this wizard is incomplete. Do not gate that retrieval.
+  // Track 1 answers from the business profile whenever that fact is saved.
+  // A partial profile still answers the topics it has. Missing facts fall
+  // through. Setup knowledge items are retrieved on the path below.
   if (activeAgent !== "human_review") {
     try {
-      const wizard = await getWizardStatus(input.workspaceId);
-      if (wizard.complete) {
-        const track1 = await retrieveTrack1(input.workspaceId, input.message);
-        if (track1.matched) {
+      const track1 = await retrieveTrack1(input.workspaceId, input.message);
+      if (track1.matched) {
           const conversation = await appendConversationTurn({
             workspaceId: input.workspaceId,
             conversationId: input.conversationId,
@@ -511,9 +513,8 @@ export async function processWorkspaceMessage(input: {
             mode: "ai",
             conversation,
             typing_delay_ms: calculateHumanDelay(track1.answer.length),
-            escalated: false,
-          };
-        }
+          escalated: false,
+        };
       }
     } catch (error) {
       console.warn("Track 1 retrieval failed, falling through to RAG:", error);
@@ -531,6 +532,11 @@ export async function processWorkspaceMessage(input: {
 
   if (messageNeedsVerifiedFacts(input.message) && retrievedKnowledge.length === 0) {
     if (!isAIEngineConfigured()) logAIConfigError();
+    try {
+      await recordProfileGap(input.workspaceId, input.message);
+    } catch (error) {
+      console.warn("Could not record the missing profile topic:", error);
+    }
     await escalateConversation({
       workspaceId: input.workspaceId,
       conversationId: input.conversationId,

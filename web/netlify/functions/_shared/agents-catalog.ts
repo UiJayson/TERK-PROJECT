@@ -15,10 +15,10 @@ export interface AgentDefinition {
 export const AGENT_CATALOG: Record<AgentId, AgentDefinition> = {
   reception: {
     id: "reception",
-    name: "Reception Agent",
-    role: "AI Receptionist",
+    name: "TERK Receptionist",
+    role: "Receptionist",
     description: "Welcome visitors, answer FAQs, collect intake, and route conversations.",
-    model: "gpt-4o-mini",
+    model: "TERK",
     knowledgeSources: [
       "shared/company.md",
       "shared/faq.md",
@@ -29,14 +29,14 @@ export const AGENT_CATALOG: Record<AgentId, AgentDefinition> = {
       "shared/documents.md",
     ],
     channels: ["website_chat"],
-    promptPath: "agents/reception/agent.md",
+    promptPath: "agents/receptionist/agent.md",
   },
   sales: {
     id: "sales",
-    name: "Sales Agent",
-    role: "AI Sales Executive",
+    name: "TERK Sales",
+    role: "Sales",
     description: "Recommend products, handle objections, explain benefits, and encourage checkout.",
-    model: "gpt-4o-mini",
+    model: "TERK",
     knowledgeSources: [
       "shared/company.md",
       "shared/products.md",
@@ -52,10 +52,10 @@ export const AGENT_CATALOG: Record<AgentId, AgentDefinition> = {
   },
   marketing: {
     id: "marketing",
-    name: "Marketing Agent",
-    role: "AI Marketing Manager",
+    name: "TERK Marketing",
+    role: "Marketing",
     description: "Create captions, campaign ideas, and brand-aligned content drafts.",
-    model: "gpt-4o-mini",
+    model: "TERK",
     knowledgeSources: [
       "shared/brand_voice.md",
       "shared/products.md",

@@ -7,8 +7,9 @@ import {
   requireAuthWithWorkspaceAccess,
   withRole,
 } from "./_shared/auth-http.ts";
-import { getWizardStatus } from "./_shared/onboarding/wizard/wizard-controller.ts";
 import { processDocumentUpload } from "./_shared/onboarding/ingestion/pipeline.ts";
+import { createKnowledgeItem } from "./_shared/knowledge-items-store.ts";
+import { sanitizeText } from "./_shared/sanitize.ts";
 import {
   listDocuments,
   listFlaggedChunks,
@@ -16,8 +17,9 @@ import {
 } from "./_shared/onboarding/ingestion/document-store.ts";
 
 /**
- * Document upload + contradiction review API (Problem 3 §Step 2). Upload is
- * hard-gated: rejected until the onboarding wizard is 100% complete.
+ * Document upload + contradiction review. Owners can upload a business
+ * document as their profile, without finishing every wizard section first.
+ * Clean text is also saved as a knowledge item so the receptionist can use it.
  */
 async function handler(req: Request, context: Context) {
   if (req.method === "OPTIONS") return optionsResponse();
@@ -45,22 +47,13 @@ async function handler(req: Request, context: Context) {
       const denied = withRole(auth, ["owner", "admin"]);
       if (denied) return denied;
 
-      const wizard = await getWizardStatus(workspaceId);
-      if (!wizard.complete) {
-        return jsonResponse(
-          {
-            error: "WIZARD_INCOMPLETE",
-            message: "Complete the onboarding wizard before uploading documents.",
-            missing: wizard.sectionsMissing,
-          },
-          { status: 409 },
-        );
-      }
-
       const form = await req.formData();
       const file = form.get("file");
       if (!(file instanceof File)) {
         return jsonResponse({ error: "file field is required (multipart)" }, { status: 400 });
+      }
+      if (file.size > 8 * 1024 * 1024) {
+        return jsonResponse({ error: "File is too large. The limit is 8 MB." }, { status: 400 });
       }
       const buffer = Buffer.from(await file.arrayBuffer());
       const result = await processDocumentUpload({
@@ -69,7 +62,30 @@ async function handler(req: Request, context: Context) {
         mimeType: file.type,
         buffer,
       });
-      return jsonResponse({ ok: true, result });
+      let knowledgeSaved = false;
+      const extracted = sanitizeText(result.text, 20_000);
+      if (extracted) {
+        try {
+          await createKnowledgeItem(workspaceId, {
+            section: "documents",
+            type: "document",
+            tags: ["upload"],
+            title: sanitizeText(file.name, 200) || "Business document",
+            content: extracted,
+            document: {
+              filename: sanitizeText(file.name, 255),
+              mimeType: file.type || "application/octet-stream",
+              size: file.size,
+            },
+          });
+          knowledgeSaved = true;
+        } catch (error) {
+          console.error("profile document knowledge item failed:", error);
+        }
+      }
+      const { text: _extracted, ...publicResult } = result;
+      void _extracted;
+      return jsonResponse({ ok: true, result: publicResult, knowledgeSaved });
     }
 
     // POST /api/knowledge-onboarding/resolve  { chunkId, action, correctedText? }

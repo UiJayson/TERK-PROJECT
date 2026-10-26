@@ -394,7 +394,7 @@ export async function sendWhatsAppTestMessage(
   try {
     const result = await sendTextMessage(
       input.to.replace(/\D/g, ""),
-      input.message?.trim() || "Test message from AI Business OS — your WhatsApp integration is working.",
+      input.message?.trim() || "Test message from TERK — your WhatsApp integration is working.",
       whatsapp.phoneNumberId,
       accessToken,
     );

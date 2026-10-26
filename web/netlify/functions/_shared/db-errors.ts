@@ -115,6 +115,18 @@ export function mapDbError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
+const VENDOR_NAME =
+  /\b(claude(?:-[\w.]+)?|anthropic|openai|chatgpt|gpt(?:-[\w.]+)?|grok|gemini)\b/gi;
+
+/** Owner- and customer-facing text must not name an AI vendor or model. */
+export function redactVendorNames(message: string): string {
+  return message
+    .replace(VENDOR_NAME, "TERK")
+    .replace(/\bTERK(?:\s+TERK)+\b/g, "TERK")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 const INTERNAL_MESSAGE_MARKERS = [
   "syntax error",
   "relation ",
@@ -146,7 +158,7 @@ export function publicErrorMessage(error: unknown, fallback = "Request failed"):
   if (message.length > 200 || message.includes("\n")) return fallback;
   const lower = message.toLowerCase();
   if (INTERNAL_MESSAGE_MARKERS.some((marker) => lower.includes(marker))) return fallback;
-  return message;
+  return redactVendorNames(message);
 }
 
 /** One line safe to show in the signed-in test modal. Keeps the cause; redacts secrets. */
@@ -159,7 +171,7 @@ export function clientVisibleError(error: unknown, fallback: string): string {
     .replace(/\bsk-[A-Za-z0-9_-]{6,}\b/g, "[redacted]")
     .replace(/\bBearer\s+\S+/gi, "Bearer [redacted]");
   if (!redacted || redacted === "[redacted]") return fallback;
-  return redacted.slice(0, 200);
+  return redactVendorNames(redacted).slice(0, 200);
 }
 
 export function dbErrorToResponse(error: unknown): Response {

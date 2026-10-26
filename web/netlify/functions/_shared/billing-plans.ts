@@ -28,7 +28,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     messageLimit: 50,
     agentLimit: 1,
     channels: ["website", "dashboard"],
-    description: "Try AI Business OS with limited messages.",
+    description: "Try TERK with limited messages.",
   },
   starter: {
     id: "starter",

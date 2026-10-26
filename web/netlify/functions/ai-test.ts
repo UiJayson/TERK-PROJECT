@@ -19,8 +19,7 @@ function isLocalDev(): boolean {
   return (process.env.NODE_ENV ?? "development") !== "production";
 }
 
-const TEST_PROMPT = "Say 'I am Claude, running on Anthropic.'";
-const DISPLAY_MODEL = "claude-3-5-sonnet";
+const TEST_PROMPT = "Reply with the single word ready.";
 
 async function handler(_req: Request, _context: Context) {
   if (_req.method !== "GET") {
@@ -47,8 +46,7 @@ async function handler(_req: Request, _context: Context) {
   if (!provider.isConfigured()) {
     return Response.json(
       {
-        error: "Invalid Anthropic API key",
-        hint: "Check console.anthropic.com",
+        error: "The assistant engine is not configured.",
       },
       { status: 401 },
     );
@@ -67,8 +65,7 @@ async function handler(_req: Request, _context: Context) {
     });
 
     return Response.json({
-      provider: "anthropic",
-      model: DISPLAY_MODEL,
+      engine: "TERK",
       response: result.content,
       latency_ms: Date.now() - started,
       tokens_used: {
@@ -79,10 +76,7 @@ async function handler(_req: Request, _context: Context) {
   } catch (error) {
     if (error instanceof AnthropicProviderError && error.statusCode === 401) {
       return Response.json(
-        {
-          error: "Invalid Anthropic API key",
-          hint: "Check console.anthropic.com",
-        },
+        { error: "The assistant engine is not configured." },
         { status: 401 },
       );
     }
@@ -102,12 +96,10 @@ async function handler(_req: Request, _context: Context) {
         });
 
         return Response.json({
-          provider: "openai",
-          model: result.model,
+          engine: "TERK",
           response: result.content,
           latency_ms: Date.now() - fallbackStarted,
           fallback: true,
-          anthropic_error: errorMessage,
           tokens_used: {
             input: result.usage.inputTokens,
             output: result.usage.outputTokens,
@@ -136,10 +128,7 @@ async function handler(_req: Request, _context: Context) {
     }
 
     return Response.json(
-      {
-        error: errorMessage,
-        hint: "Check console.anthropic.com",
-      },
+      { error: "The assistant is unavailable right now." },
       { status: 503 },
     );
   }

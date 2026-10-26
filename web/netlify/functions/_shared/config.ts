@@ -4,7 +4,7 @@ const DEV_AUTH_SECRET = "dev-auth-secret-change-me-in-production";
 const DEV_ADMIN_TOKEN = "dev-admin-change-me";
 const DEFAULT_WORKSPACE_ID = "default";
 const DEFAULT_EMBEDDING_MODEL = "text-embedding-3-small";
-const DEFAULT_NOTIFICATION_FROM = "AI Business OS <onboarding@resend.dev>";
+const DEFAULT_NOTIFICATION_FROM = "TERK <onboarding@resend.dev>";
 const DEFAULT_SITE_URL = "https://harbor-ai-business-os.netlify.app";
 
 export type ServiceHealthStatus = "connected" | "missing_key";

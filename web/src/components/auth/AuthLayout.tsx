@@ -15,7 +15,7 @@ interface AuthLayoutProps {
  * surface color so the curve reads as one fluid edge in both themes.
  */
 export function AuthLayout({
-  eyebrow = "Harbor AI",
+  eyebrow = "TERK",
   title,
   subtitle,
   navLink,
@@ -30,7 +30,7 @@ export function AuthLayout({
               <span className="auth-split__brand-mark" aria-hidden="true">
                 H
               </span>
-              Harbor AI
+              TERK
             </Link>
             <div className="auth-split__links">
               <Link to="/">Home</Link>

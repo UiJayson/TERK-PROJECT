@@ -79,10 +79,10 @@ export function matchesChannelFilter(
 }
 
 export const AGENT_LABELS: Record<ConversationAgent, string> = {
-  reception: "Reception",
-  sales: "Sales",
-  marketing: "Marketing",
-  human_review: "Human review",
+  reception: "TERK Receptionist",
+  sales: "TERK Sales",
+  marketing: "TERK Marketing",
+  human_review: "Team",
 };
 
 export const CHANNEL_LABELS: Record<ConversationChannel, string> = {

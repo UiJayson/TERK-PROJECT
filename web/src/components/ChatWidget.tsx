@@ -3,10 +3,10 @@ import { clampMessage, MAX_MESSAGE_LENGTH, safeImageUrl } from "../lib/embed-sec
 import type { ChatMessage, ChatResponse, ConversationState, ProductCard } from "../types";
 
 const agentLabels: Record<string, string> = {
-  reception: "Reception",
-  sales: "Sales",
-  marketing: "Marketing",
-  human_review: "Human review",
+  reception: "TERK Receptionist",
+  sales: "TERK Sales",
+  marketing: "TERK Marketing",
+  human_review: "Team",
 };
 
 interface ChatWidgetProps {
@@ -23,7 +23,7 @@ function sleep(ms: number): Promise<void> {
 export function ChatWidget({
   pageUrl,
   publicKey,
-  workspaceName = "AI Business OS",
+  workspaceName = "TERK",
   greeting = "Hi! Ask about hours, products, pricing, or booking and I'll route you to the right specialist.",
 }: ChatWidgetProps) {
   const [open, setOpen] = useState(false);

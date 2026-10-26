@@ -104,7 +104,7 @@ export function IntegrationsPage() {
 
   const snippet = useMemo(() => {
     if (!embedUrl) return "";
-    return `<!-- AI Business OS website chat -->
+    return `<!-- TERK website chat -->
 <iframe
   src="${embedUrl}"
   title="AI chat"
@@ -413,7 +413,7 @@ export function IntegrationsPage() {
                   <input
                     value={testMessage}
                     onChange={(event) => setTestMessage(event.target.value)}
-                    placeholder="Test from AI Business OS"
+                    placeholder="Test from TERK"
                   />
                 </label>
                 <button type="submit" className="agent-btn agent-btn--ghost" disabled={testBusy}>

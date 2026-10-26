@@ -60,7 +60,7 @@ export function ProductCatalogPanel({ readOnly = false }: ProductCatalogPanelPro
     <section className="product-catalog" aria-label="Product catalog">
       <div className="kb-header-actions">
         <p className="integrations-copy">
-          Manage products the Sales Agent can recommend. Only catalog data is shown to customers —
+          Manage products TERK Sales can recommend. Only catalog data is shown to customers —
           never invented prices.
         </p>
         {!readOnly ? (
@@ -81,7 +81,7 @@ export function ProductCatalogPanel({ readOnly = false }: ProductCatalogPanelPro
       ) : products.length === 0 ? (
         <EmptyState
           title="No products yet"
-          description="Add products with title, description, price, and image URL for the Sales Agent."
+          description="Add products with title, description, price, and image URL for TERK Sales."
         />
       ) : (
         <ul className="product-catalog-list">

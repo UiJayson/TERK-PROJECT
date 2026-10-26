@@ -11,6 +11,7 @@ import {
   type RuntimeConversation,
 } from "../../api/runtime";
 import { ConversationDetail } from "../../components/conversations/ConversationDetail";
+import { ProfileReminderBanner } from "../../components/profile/ProfileReminder";
 import { ConversationList } from "../../components/conversations/ConversationList";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
@@ -144,6 +145,7 @@ export function ConversationsPage() {
         description="Read a thread and answer as yourself."
       />
 
+      <ProfileReminderBanner />
       {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
 
       {loading ? (

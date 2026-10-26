@@ -20,7 +20,7 @@ export interface Agent {
 export const AGENTS: Agent[] = [
   {
     id: "reception",
-    name: "Reception",
+    name: "TERK Receptionist",
     role: "Front desk",
     summary:
       "Greets every visitor, answers questions from your knowledge base, and books appointments against real availability.",
@@ -29,7 +29,7 @@ export const AGENTS: Agent[] = [
   },
   {
     id: "sales",
-    name: "Sales",
+    name: "TERK Sales",
     role: "Pipeline",
     summary:
       "Quotes only from your approved catalog and captures budget, timeline, and intent on every inbound lead.",
@@ -38,7 +38,7 @@ export const AGENTS: Agent[] = [
   },
   {
     id: "marketing",
-    name: "Marketing",
+    name: "TERK Marketing",
     role: "Campaigns",
     summary:
       "Drafts campaigns and lead magnets in your brand voice. It never replies to live customer messages.",
@@ -108,7 +108,7 @@ export const STEPS: Step[] = [
   },
   {
     title: "Agents answer and route",
-    body: "Reception, Sales, and Marketing pick up messages, answer from approved knowledge, and hand off between each other.",
+    body: "TERK Receptionist, TERK Sales, and TERK Marketing pick up messages, answer from approved knowledge, and hand off between each other.",
     icon: "route",
   },
   {

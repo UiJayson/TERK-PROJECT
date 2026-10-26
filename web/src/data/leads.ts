@@ -23,10 +23,10 @@ export interface Lead {
 }
 
 export const LEAD_AGENT_LABELS: Record<LeadAgent, string> = {
-  reception: "Reception",
-  sales: "Sales",
-  marketing: "Marketing",
-  human_review: "Human review",
+  reception: "TERK Receptionist",
+  sales: "TERK Sales",
+  marketing: "TERK Marketing",
+  human_review: "Team",
 };
 
 export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
