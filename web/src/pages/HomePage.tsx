@@ -111,7 +111,7 @@ export function HomePage() {
             </h1>
 
             <p className="lp-hero__sub lp-anim lp-anim--3">
-              Reception, Sales, and Marketing agents answer WhatsApp, Instagram, and web
+              TERK Receptionist, TERK Sales, and TERK Marketing answer WhatsApp, Instagram, and web
               chat from one shared company brain.
             </p>
 
@@ -250,7 +250,7 @@ export function HomePage() {
           <div className="lp-cta lp-reveal" ref={useReveal()}>
             <h2>Put your front office on autopilot</h2>
             <p>
-              Set up Reception, Sales, and Marketing agents in minutes, and keep full
+              Set up TERK Receptionist, TERK Sales, and TERK Marketing in minutes, and keep full
               control over what goes out.
             </p>
             <Link to="/register" className="lp-btn lp-btn--primary lp-btn--lg">

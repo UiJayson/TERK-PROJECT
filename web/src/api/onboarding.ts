@@ -1,3 +1,11 @@
+import type {
+  Completeness,
+  ProfileReminder,
+  ProfileSnapshot,
+  ProfileStepValue,
+  ProfileTopic,
+} from "../../netlify/functions/_shared/onboarding/profile-interview.ts";
+
 export interface WizardStatus {
   complete: boolean;
   sectionsComplete: string[];
@@ -84,6 +92,46 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
+export interface ProfileView {
+  snapshot: ProfileSnapshot;
+  completeness: Completeness;
+  reminder: ProfileReminder | null;
+  workspaceName?: string;
+  renamed?: boolean;
+}
+
+export async function fetchProfile(): Promise<ProfileView> {
+  return request("/api/onboarding/profile");
+}
+
+export async function saveProfileStep(step: ProfileStepValue): Promise<ProfileView> {
+  return request("/api/onboarding/profile", {
+    method: "POST",
+    body: JSON.stringify({ step }),
+  });
+}
+
+export async function saveProfileDraft(draft: ProfileSnapshot): Promise<ProfileView> {
+  return request("/api/onboarding/profile", {
+    method: "POST",
+    body: JSON.stringify({ action: "save", draft }),
+  });
+}
+
+export async function approveProfile(draft: ProfileSnapshot): Promise<ProfileView> {
+  return request("/api/onboarding/profile", {
+    method: "POST",
+    body: JSON.stringify({ action: "approve", draft }),
+  });
+}
+
+export async function dismissProfileReminder(topic: string): Promise<ProfileView> {
+  return request("/api/onboarding/profile", {
+    method: "POST",
+    body: JSON.stringify({ action: "dismiss", topic }),
+  });
+}
+
 export async function fetchOnboarding(): Promise<{ status: WizardStatus; data: OnboardingData }> {
   return request("/api/onboarding/status");
 }
@@ -98,7 +146,18 @@ export async function submitOnboardingSection(
   });
 }
 
-export async function uploadDocument(file: File): Promise<{ result: { document: UploadedDocument; chunksTotal: number; chunksIngested: number; chunksFlagged: number } }> {
+export interface DocumentProfilePlanResponse {
+  engine: "ready" | "unavailable";
+  topics: ProfileTopic[];
+  snapshot: ProfileSnapshot;
+  saved: boolean;
+}
+
+export async function uploadDocument(file: File): Promise<{
+  knowledgeSaved?: boolean;
+  result: { document: UploadedDocument; chunksTotal: number; chunksIngested: number; chunksFlagged: number };
+  profilePlan: DocumentProfilePlanResponse;
+}> {
   const form = new FormData();
   form.append("file", file);
   return request("/api/knowledge-onboarding/upload", { method: "POST", body: form });

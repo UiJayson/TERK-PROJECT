@@ -75,5 +75,5 @@ export function pageTitleForPath(pathname: string): string {
   const match = routes.find((item) =>
     item.path === "/app" ? pathname === "/app" : pathname === item.path || pathname.startsWith(`${item.path}/`),
   );
-  return match?.label ?? "Harbor AI";
+  return match?.label ?? "TERK";
 }

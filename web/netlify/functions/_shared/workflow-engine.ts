@@ -65,7 +65,7 @@ async function executeStep(
       const to = String(context.leadEmail ?? context.email ?? step.config.to ?? "");
       if (to) {
         const subject = String(step.config.subject ?? "[AI OS] Message from your business");
-        const body = String(step.config.body ?? step.config.template ?? "Hello from your AI Business OS workflow.");
+        const body = String(step.config.body ?? step.config.template ?? "Hello from TERK.");
         const template = step.config.templateName as Parameters<typeof renderEmailTemplate>[0] | undefined;
         await sendEmail({
           to,
@@ -355,7 +355,7 @@ export const PREBUILT_WORKFLOWS: Array<{
       {
         type: "send_whatsapp",
         config: {
-          message: "Your AI Business OS subscription expired. Reply to renew or get help.",
+          message: "Your TERK subscription expired. Reply to renew or get help.",
         },
       },
     ],

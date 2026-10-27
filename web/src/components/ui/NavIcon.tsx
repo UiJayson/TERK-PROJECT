@@ -4,7 +4,8 @@ import {
   CheckCircle, Clock, CreditCard, GearSix, Globe, Headset, InstagramLogo,
   Layout, List, MagnifyingGlass, Megaphone, Plugs, Plus, Robot,
   Moon, ShieldCheck, SlidersHorizontal, Sparkle, SquaresFour, Sun, Target,
-  Tray, Users, WarningCircle, WhatsappLogo, X,
+  Tray, UploadSimple, Users, WarningCircle, WhatsappLogo, X,
+  ChatCircle,
   type Icon,
 } from "@phosphor-icons/react";
 
@@ -16,7 +17,7 @@ const icons: Record<string, Icon> = {
   spark: Sparkle, check: Check, close: X, down: CaretDown,
   arrow: ArrowRight, "arrow-up": ArrowUpRight, "arrow-down": ArrowDown,
   calendar: CalendarBlank, clock: Clock, reception: Headset, sales: Target,
-  marketing: Megaphone, globe: Globe, whatsapp: WhatsappLogo,
+  marketing: Megaphone, globe: Globe, upload: UploadSimple, "chat-circle": ChatCircle, whatsapp: WhatsappLogo,
   instagram: InstagramLogo, shield: ShieldCheck, warning: WarningCircle,
   "check-circle": CheckCircle, plus: Plus, trend: ChartLineUp, layout: Layout,
   sun: Sun, moon: Moon,

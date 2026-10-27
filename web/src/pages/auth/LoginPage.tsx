@@ -36,7 +36,7 @@ export function LoginPage() {
       title="Sign in to your workspace"
       subtitle={
         <>
-          New to Harbor AI? <Link to="/register">Create an account</Link>
+          New to TERK? <Link to="/register">Create an account</Link>
         </>
       }
       navLink={{ label: "Join", to: "/register" }}

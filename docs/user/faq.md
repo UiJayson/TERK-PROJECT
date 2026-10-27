@@ -2,11 +2,11 @@
 
 ## Product basics
 
-**1. What exactly is AI Business OS?**
+**1. What exactly is TERK?**
 Three AI employees — Reception, Sales, and Marketing — that answer your customers on your website, WhatsApp, and Instagram, sharing one knowledge base you control, with every conversation and lead visible in a dashboard.
 
-**2. Which AI model powers the agents?**
-The platform supports Anthropic Claude and OpenAI models (operator-configurable). You don't manage models or prompts — you manage knowledge and agent notes.
+**2. Which model powers the agents?**
+TERK runs the receptionist, sales, and marketing agents. You don't pick a model or edit prompts — you manage knowledge and agent notes.
 
 **3. Do I need technical skills to use it?**
 No. Adding knowledge is like writing notes; installing the website widget is copy-pasting one snippet. WhatsApp setup is the most technical step and has a step-by-step guide.

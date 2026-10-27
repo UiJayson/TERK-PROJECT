@@ -90,9 +90,9 @@ const emptySummary: AnalyticsSummary = {
   mostActiveAgent: "reception",
   mostActiveAgentShare: 0,
   agentActivity: [
-    { agent: "Reception", conversations: 0, share: 0 },
-    { agent: "Sales", conversations: 0, share: 0 },
-    { agent: "Marketing", conversations: 0, share: 0 },
+    { agent: "TERK Receptionist", conversations: 0, share: 0 },
+    { agent: "TERK Sales", conversations: 0, share: 0 },
+    { agent: "TERK Marketing", conversations: 0, share: 0 },
   ],
   topQuestions: [],
   leadsCount: 0,
@@ -100,7 +100,7 @@ const emptySummary: AnalyticsSummary = {
     totalInputTokens: 0,
     totalOutputTokens: 0,
     totalCostUsd: 0,
-    activeProvider: "anthropic",
+    activeProvider: "TERK",
     byProvider: [],
   },
 };
@@ -122,11 +122,10 @@ export function AnalyticsPage() {
     })();
   }, []);
 
-  const mostActiveLabel =
-    summary.mostActiveAgent.charAt(0).toUpperCase() +
-    summary.mostActiveAgent.slice(1).replace("_", " ");
-
-  const agentActivity = summary.agentActivity;
+  const agentName = (value: string) =>
+    ({ reception: "TERK Receptionist", sales: "TERK Sales", marketing: "TERK Marketing", human_review: "Team" } as Record<string, string>)[value] ?? value;
+  const mostActiveLabel = agentName(summary.mostActiveAgent);
+  const agentActivity = summary.agentActivity.map((item) => ({ ...item, agent: agentName(item.agent) }));
   const topQuestions =
     summary.topQuestions.length > 0
       ? summary.topQuestions
@@ -190,20 +189,14 @@ export function AnalyticsPage() {
               hint={`${summary.leadsCount} leads created`}
             />
             <KpiCard
-              label="AI provider"
-              value={summary.aiUsage.activeProvider}
+              label="Assistant"
+              value="TERK"
               hint={`${summary.aiUsage.totalInputTokens.toLocaleString()} in / ${summary.aiUsage.totalOutputTokens.toLocaleString()} out tokens`}
             />
             <KpiCard
-              label="Estimated AI cost"
+              label="Estimated assistant cost"
               value={formatCurrency(summary.aiUsage.totalCostUsd)}
-              hint={
-                summary.aiUsage.byProvider.length > 0
-                  ? summary.aiUsage.byProvider
-                      .map((row) => `${row.provider}: ${formatCurrency(row.costUsd)}`)
-                      .join(" · ")
-                  : "Logged per request"
-              }
+              hint="Logged per request"
             />
           </section>
 

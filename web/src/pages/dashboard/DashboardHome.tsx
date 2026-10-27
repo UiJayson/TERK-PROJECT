@@ -10,6 +10,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { usePermissions } from "../../auth/usePermissions";
 import type { WorkspaceAgent } from "../../auth/types";
 import { BillingAlerts } from "../../components/billing/BillingAlerts";
+import { ProfileReminderBanner } from "../../components/profile/ProfileReminder";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { NavIcon } from "../../components/ui/NavIcon";
 import { PageHeader } from "../../components/ui/PageHeader";
@@ -41,7 +42,6 @@ export function DashboardHome() {
   const [agents, setAgents] = useState<WorkspaceAgent[]>([]);
   const [conversations, setConversations] = useState<RuntimeConversation[]>([]);
   const [knowledgeCount, setKnowledgeCount] = useState(0);
-  const [needsSetup, setNeedsSetup] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
   const [history, setHistory] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
@@ -68,7 +68,6 @@ export function DashboardHome() {
       setAgents(agentList);
       setConversations(conversationList);
       setKnowledgeCount(knowledge.items.length);
-      setNeedsSetup(knowledge.needsSetup);
       setChannels({ whatsapp: channelStatus.whatsapp.connected, instagram: channelStatus.instagram.connected });
       setBillingAlerts(billing?.alerts ?? []);
     } catch (err) {
@@ -137,15 +136,7 @@ export function DashboardHome() {
     {preview && <div className="preview-note"><span>Design preview</span> Sample workspace data</div>}
     {error && <ErrorBanner message={error} onRetry={() => void load()} />}
     <BillingAlerts alerts={billingAlerts} onManagePayment={() => void openBillingPortal().catch(() => undefined)} />
-    {!loading && needsSetup ? (
-      <section className="workspace-panel setup-panel" aria-label="Setup">
-        <div>
-          <h2>Tell the assistant about your business</h2>
-          <p>Name, what you do, hours, one price, and a phone number.</p>
-        </div>
-        <Link to="/app/setup" className="agent-btn agent-btn--primary">Answer five questions</Link>
-      </section>
-    ) : null}
+    {!loading ? <ProfileReminderBanner /> : null}
     {loading ? <DashboardSkeleton /> : error && !summary ? null : <>
       <section className="overview-metrics" aria-label="Workspace performance, all time">
         <article className="overview-metric overview-metric--featured">

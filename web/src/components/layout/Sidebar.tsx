@@ -61,7 +61,7 @@ export function Sidebar({
       <aside className={`sidebar ${open ? "is-open" : ""}`} aria-label="Main navigation" id="app-sidebar">
         <div className="sidebar__brand">
           <span className="sidebar__mark" aria-hidden="true">H</span>
-          <p className="sidebar__product">Harbor AI</p>
+          <p className="sidebar__product">TERK</p>
           <button
             type="button"
             className="sidebar__collapse"

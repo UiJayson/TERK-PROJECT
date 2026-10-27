@@ -13,6 +13,7 @@ import {
 import { isKnowledgeItemType, type KnowledgeItemType } from "./knowledge.ts";
 import { setKnowledgeFiles } from "./knowledge-store.ts";
 import { deleteEmbeddingsForItem, indexKnowledgeEntry } from "./embeddings.ts";
+import type { InterviewKnowledgeDraft } from "./onboarding/profile-interview.ts";
 import {
   buildSetupItems,
   isDefaultWorkspaceName,
@@ -191,6 +192,51 @@ export async function saveSetupKnowledge(
   }
 
   return { items: created, workspaceName, renamed };
+}
+
+/** Replace interview answers in the knowledge base. Uploaded documents stay. */
+export async function replaceInterviewKnowledge(
+  workspaceId: string,
+  drafts: InterviewKnowledgeDraft[],
+  currentWorkspaceName: string,
+  businessName: string,
+): Promise<{ workspaceName: string; renamed: boolean }> {
+  const existing = await db.getKnowledgeItems(workspaceId);
+  const now = new Date().toISOString();
+  const created: KnowledgeItem[] = drafts.map((draft) => ({
+    id: createId("know"),
+    section: draft.section,
+    type: draft.type,
+    tags: draft.tags,
+    title: draft.title,
+    content: draft.content,
+    price: draft.price,
+    currency: draft.currency,
+    stockStatus: null,
+    createdAt: now,
+    updatedAt: now,
+  }));
+  const removed = existing.filter(
+    (item) => item.tags.includes("interview") || item.tags.includes("setup"),
+  );
+  const removedIds = new Set(removed.map((item) => item.id));
+  const kept = existing.filter((item) => !removedIds.has(item.id));
+  for (const item of removed) {
+    await deleteEmbeddingsForItem(workspaceId, item.id).catch(() => undefined);
+  }
+  await persistAndCompile(workspaceId, [...kept, ...created]);
+  for (const item of created) {
+    await indexItemSafe(workspaceId, item);
+  }
+
+  let workspaceName = currentWorkspaceName;
+  let renamed = false;
+  if (businessName && isDefaultWorkspaceName(currentWorkspaceName)) {
+    workspaceName = businessName;
+    await updateWorkspaceProfile(workspaceId, { name: workspaceName });
+    renamed = workspaceName !== currentWorkspaceName;
+  }
+  return { workspaceName, renamed };
 }
 
 export async function listKnowledgeItems(workspaceId: string): Promise<KnowledgeItem[]> {

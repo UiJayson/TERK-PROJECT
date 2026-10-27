@@ -7,7 +7,70 @@
  * Disable: localStorage.removeItem("harbor:preview"); location.reload()
  */
 
+import {
+  planFromExtraction,
+  unavailableDocumentPlan,
+} from "../../netlify/functions/_shared/onboarding/document-profile.ts";
+import {
+  applyAnswer,
+  completeness,
+  emptySnapshot,
+  nextReminder,
+  replaceSnapshot,
+  type ProfileSnapshot,
+  type ProfileStepValue,
+} from "../../netlify/functions/_shared/onboarding/profile-interview.ts";
+
 type Json = Record<string, unknown>;
+
+const PROFILE_PREVIEW_KEY = "harbor:profile-preview";
+
+function loadPreviewProfile(): ProfileSnapshot {
+  try {
+    const raw = localStorage.getItem(PROFILE_PREVIEW_KEY);
+    if (raw) return JSON.parse(raw) as ProfileSnapshot;
+  } catch {
+    // Preview storage is optional.
+  }
+  return emptySnapshot();
+}
+
+let profileSnapshot: ProfileSnapshot = loadPreviewProfile();
+const profileDismissed: Array<{ topic: string; at: string }> = [];
+
+function rememberPreviewProfile(): void {
+  localStorage.setItem(PROFILE_PREVIEW_KEY, JSON.stringify(profileSnapshot));
+}
+
+/** Preview only. Production reads the document with the assistant, then grounds it. */
+function previewDocumentRaw(text: string): Record<string, unknown> {
+  const lines = text.split(/\n/).map((line) => line.trim()).filter(Boolean);
+  const prices = lines.flatMap((line) => {
+    const match = /^(.+?)\s+₦?\s*(\d[\d,]*)\s*$/.exec(line);
+    return match ? [{ name: match[1], price: match[2] }] : [];
+  });
+  const phone = text.match(/(?:\+?\d[\d\s-]{8,}\d)/);
+  return {
+    businessName: lines[0] ?? "",
+    description: lines.find((line) => line !== lines[0] && line.length > 12) ?? "",
+    prices,
+    location: (lines.find((line) => /^shop:/i.test(line)) ?? "").replace(/^shop:\s*/i, ""),
+    areasServed: (lines.find((line) => /^areas:/i.test(line)) ?? "").replace(/^areas:\s*/i, ""),
+    deliveryAreas: lines.find((line) => /\bwithin\b/i.test(line)) ?? "",
+    refundPolicy: lines.find((line) => /\b(refund|return)s?\b/i.test(line)) ?? "",
+    handoverWhen: lines.find((line) => /hand over|handover/i.test(line)) ?? "",
+    handoverName: lines.find((line) => /^owner:/i.test(line))?.replace(/^owner:\s*/i, "") ?? "",
+    handoverPhone: phone?.[0] ?? "",
+  };
+}
+
+function profileView(): Json {
+  return {
+    snapshot: profileSnapshot as unknown as Json,
+    completeness: completeness(profileSnapshot) as unknown as Json,
+    reminder: nextReminder({ snapshot: profileSnapshot, dismissed: profileDismissed }) as unknown as Json,
+  };
+}
 
 const now = Date.now();
 const hoursAgo = (h: number) => new Date(now - h * 3_600_000).toISOString();
@@ -35,51 +98,51 @@ const session = {
 const agents = [
   {
     id: "reception",
-    name: "Reception Agent",
+    name: "TERK Receptionist",
     role: "Front desk & scheduling",
     description:
       "Greets customers, answers FAQs from the knowledge base, and books appointments.",
     status: "active",
     enabled: true,
-    model: "claude-sonnet-5",
+    model: "TERK",
     knowledgeSources: ["company", "faqs", "policies"],
     channelsConnected: ["website", "whatsapp"],
     lastUpdated: daysAgo(2),
     notes: "",
     prompt:
-      "You are the reception agent for Bloom & Vine Studio. Greet warmly, answer from approved knowledge only, and book consultations from real availability.",
+      "You are the TERK Receptionist for Bloom & Vine Studio. Greet warmly, answer from approved knowledge only, and book consultations from real availability.",
   },
   {
     id: "sales",
-    name: "Sales Agent",
+    name: "TERK Sales",
     role: "Quotes & product fit",
     description:
       "Recommends arrangements and subscription plans from the approved catalog, and captures lead details.",
     status: "active",
     enabled: true,
-    model: "claude-sonnet-5",
+    model: "TERK",
     knowledgeSources: ["products", "pricing"],
     channelsConnected: ["website", "whatsapp"],
     lastUpdated: daysAgo(5),
     notes: "",
     prompt:
-      "You are the sales agent for Bloom & Vine Studio. Quote only from the approved price list. Capture budget, timeline, and occasion for every lead.",
+      "You are TERK Sales for Bloom & Vine Studio. Quote only from the approved price list. Capture budget, timeline, and occasion for every lead.",
   },
   {
     id: "marketing",
-    name: "Marketing Agent",
+    name: "TERK Marketing",
     role: "Campaigns & brand voice",
     description:
       "Drafts campaigns and lead magnets in the studio's voice. Never replies to inbound customer messages.",
     status: "paused",
     enabled: false,
-    model: "claude-sonnet-5",
+    model: "TERK",
     knowledgeSources: ["brand_voice", "products"],
     channelsConnected: [],
     lastUpdated: daysAgo(9),
     notes: "Paused until spring campaign brief is approved.",
     prompt:
-      "You are the marketing agent for Bloom & Vine Studio. Draft campaigns in the studio voice. Do not answer inbound customer messages.",
+      "You are TERK Marketing for Bloom & Vine Studio. Draft campaigns in the studio voice. Do not answer inbound customer messages.",
   },
 ];
 
@@ -302,10 +365,9 @@ const analyticsSummary = {
     totalInputTokens: 1_284_300,
     totalOutputTokens: 412_760,
     totalCostUsd: 18.42,
-    activeProvider: "anthropic",
+    activeProvider: "TERK",
     byProvider: [
-      { provider: "anthropic", inputTokens: 1_112_900, outputTokens: 371_200, costUsd: 16.61, requests: 1240 },
-      { provider: "openai", inputTokens: 171_400, outputTokens: 41_560, costUsd: 1.81, requests: 96 },
+      { provider: "TERK", inputTokens: 1_284_300, outputTokens: 412_760, costUsd: 18.42, requests: 1336 },
     ],
   },
   billing: {
@@ -461,6 +523,66 @@ export function installMockApi() {
 
     // Simulate a short network delay so skeletons are visible.
     await new Promise((r) => setTimeout(r, 220));
+
+    if (path === "/api/onboarding/profile" && method === "GET") return json(profileView());
+    if (path === "/api/onboarding/profile" && method === "POST") {
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        action?: string;
+        topic?: string;
+        step?: ProfileStepValue;
+        draft?: unknown;
+      };
+      if (body.action === "dismiss" && body.topic) {
+        profileDismissed.push({ topic: body.topic, at: new Date().toISOString() });
+        return json(profileView());
+      }
+      if (body.action === "save" || body.action === "approve") {
+        const applied = replaceSnapshot(profileSnapshot, body.draft ?? profileSnapshot);
+        if (!applied.ok) return json({ error: applied.error }, 400);
+        profileSnapshot = applied.snapshot;
+        if (body.action === "approve") {
+          profileSnapshot = { ...profileSnapshot, approvedAt: new Date().toISOString() };
+        }
+        rememberPreviewProfile();
+        return json({ ...profileView(), workspaceName: profileSnapshot.businessName, renamed: false });
+      }
+      if (body.step) {
+        const applied = applyAnswer(profileSnapshot, body.step);
+        if (!applied.ok) return json({ error: applied.error }, 400);
+        if (!applied.skipped) profileSnapshot = applied.snapshot;
+        rememberPreviewProfile();
+        return json(profileView());
+      }
+      return json({ error: "step is required" }, 400);
+    }
+    if (path === "/api/knowledge-onboarding/contradictions") return json({ chunks: [] });
+    if (path === "/api/knowledge-onboarding/upload") {
+      let text = "";
+      if (init?.body instanceof FormData) {
+        const file = init.body.get("file");
+        if (file instanceof File && (file.type.startsWith("text/") || /\.txt$/i.test(file.name))) {
+          text = await file.text();
+        }
+      }
+      const plan = text.trim()
+        ? planFromExtraction({ text, raw: previewDocumentRaw(text), existing: profileSnapshot })
+        : unavailableDocumentPlan(profileSnapshot);
+      if (plan.engine === "ready") {
+        profileSnapshot = plan.snapshot;
+        rememberPreviewProfile();
+      }
+      return json({
+        ok: true,
+        knowledgeSaved: true,
+        profilePlan: {
+          engine: plan.engine,
+          topics: plan.topics,
+          snapshot: plan.snapshot,
+          saved: plan.engine === "ready",
+        },
+        result: { document: { id: "doc_mock", filename: "menu.pdf" }, chunksTotal: 1, chunksIngested: 1, chunksFlagged: 0 },
+      });
+    }
 
     // --- auth ---
     if (path === "/api/auth/me" || path === "/api/auth/login" || path === "/api/auth/register") {

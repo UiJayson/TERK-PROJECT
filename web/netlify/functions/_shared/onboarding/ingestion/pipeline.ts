@@ -23,6 +23,7 @@ export interface IngestionResult {
   chunksTotal: number;
   chunksIngested: number;
   chunksFlagged: number;
+  text: string;
 }
 
 export async function processDocumentUpload(input: {
@@ -52,7 +53,7 @@ export async function processDocumentUpload(input: {
         contradictionStatus: "clean",
         processed: true,
       });
-      return { document, chunksTotal: 0, chunksIngested: 0, chunksFlagged: 0 };
+      return { document, chunksTotal: 0, chunksIngested: 0, chunksFlagged: 0, text };
     }
 
     const kbVersion = await getCurrentKbVersion(input.workspaceId);
@@ -97,6 +98,7 @@ export async function processDocumentUpload(input: {
       chunksTotal: processed.length,
       chunksIngested: processed.length - flagged,
       chunksFlagged: flagged,
+      text,
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : "ingest_failed";
