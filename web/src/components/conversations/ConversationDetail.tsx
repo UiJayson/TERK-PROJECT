@@ -1,5 +1,7 @@
-import type { FormEvent } from "react";
+import { useEffect, useRef, type FormEvent } from "react";
+import { CaretLeft } from "@phosphor-icons/react";
 import type { Conversation } from "../../data/conversations";
+import { useKeyboardInset } from "../../pwa/useKeyboardInset";
 import { EmptyState } from "../ui/EmptyState";
 
 interface ConversationDetailProps {
@@ -9,6 +11,7 @@ interface ConversationDetailProps {
   busy?: boolean;
   onDraftChange: (value: string) => void;
   onSend: (event: FormEvent) => void;
+  onBack?: () => void;
   onPause?: () => void;
   onResume?: () => void;
   onResolve?: () => void;
@@ -28,10 +31,20 @@ export function ConversationDetail({
   busy,
   onDraftChange,
   onSend,
+  onBack,
   onPause,
   onResume,
   onResolve,
 }: ConversationDetailProps) {
+  const threadRef = useRef<HTMLDivElement>(null);
+  useKeyboardInset(Boolean(onBack) && Boolean(conversation));
+
+  useEffect(() => {
+    const node = threadRef.current;
+    if (!node) return;
+    node.scrollTop = node.scrollHeight;
+  }, [conversation?.id, conversation?.messages.length]);
+
   if (!conversation) {
     return (
       <div className="conv-detail conv-detail--empty">
@@ -48,7 +61,15 @@ export function ConversationDetail({
   return (
     <section className="conv-detail">
       <header className="conv-detail__header">
-        <h2 className="conv-detail__name">{conversation.customer.name}</h2>
+        <div>
+          {onBack ? (
+            <button type="button" className="conv-back" onClick={onBack}>
+              <CaretLeft size={18} aria-hidden="true" />
+              Chats
+            </button>
+          ) : null}
+          <h2 className="conv-detail__name">{conversation.customer.name}</h2>
+        </div>
         {canReply ? (
           <div className="handover">
             <span className={`handover__label ${paused ? "" : "is-active"}`}>Assistant is replying</span>
@@ -68,7 +89,7 @@ export function ConversationDetail({
         )}
       </header>
 
-      <div className="conv-thread">
+      <div className="conv-thread" ref={threadRef}>
         {conversation.messages.map((message) => (
           <article
             key={message.id}
@@ -100,7 +121,7 @@ export function ConversationDetail({
             value={draft}
             onChange={(event) => onDraftChange(event.target.value)}
             placeholder="Write a reply"
-            rows={3}
+            rows={onBack ? 2 : 3}
             maxLength={4000}
             disabled={busy}
             required

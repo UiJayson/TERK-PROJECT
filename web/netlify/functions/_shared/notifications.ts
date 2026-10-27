@@ -211,6 +211,21 @@ export async function sendNotification(input: SendNotificationInput): Promise<vo
     metadata: input.metadata ?? {},
   });
 
+  if (input.event === "conversation_escalated") {
+    const conversationId = input.metadata?.conversationId;
+    void import("./push-send.ts")
+      .then(({ notifyEscalationPush }) =>
+        notifyEscalationPush({
+          workspaceId: input.workspaceId,
+          customerName: input.customerName,
+          conversationId: typeof conversationId === "string" ? conversationId : undefined,
+        }),
+      )
+      .catch((error) => {
+        console.error("escalation push failed:", error);
+      });
+  }
+
   await logNotificationAttempt({
     workspaceId: input.workspaceId,
     event: input.event,

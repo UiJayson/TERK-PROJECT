@@ -5,6 +5,8 @@ import { NavIcon } from "../ui/NavIcon";
 import { Sidebar } from "./Sidebar";
 import { TopNav } from "./TopNav";
 import { useWaitingChats } from "./useWaitingChats";
+import { InstallPrompt } from "../../pwa/InstallPrompt";
+import { UpdateToast } from "../../pwa/UpdateToast";
 
 const COLLAPSE_KEY = "aios_sidebar_collapsed";
 const THEME_KEY = "harbor:theme";
@@ -80,9 +82,11 @@ export function AppShell() {
         />
         <main id="main-content" className="app-shell__content" tabIndex={-1}>
           <div className="page-enter">
+            <UpdateToast />
             <Outlet />
           </div>
         </main>
+        <InstallPrompt />
       </div>
 
       <nav className="bottom-nav" aria-label="Primary">

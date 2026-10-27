@@ -868,6 +868,10 @@ export function installMockApi() {
       notifications = notifications.map((n) => (n.id === nRead[1] ? { ...n, isRead: true } : n));
       return json({ unreadCount: notifications.filter((n) => !n.isRead).length });
     }
+    if (path === "/api/push") {
+      if (method === "POST" || method === "DELETE") return json({ ok: true });
+      return json({ configured: false, publicKey: null });
+    }
     if (path === "/api/settings") {
       if (method === "PATCH" && init?.body) {
         const body = JSON.parse(String(init.body)) as { notificationPreferences?: Json };

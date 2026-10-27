@@ -8,6 +8,7 @@ import {
 } from "../../api/notifications";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { PageHeader } from "../../components/ui/PageHeader";
+import { PhoneAlerts } from "../../pwa/PhoneAlerts";
 
 export function SettingsPage() {
   const { user, workspace, refresh } = useAuth();
@@ -201,6 +202,7 @@ export function SettingsPage() {
           </button>
         ) : null}
       </form>
+      <PhoneAlerts />
     </div>
   );
 }
