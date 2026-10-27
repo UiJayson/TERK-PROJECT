@@ -3,6 +3,7 @@ import type {
   ProfileReminder,
   ProfileSnapshot,
   ProfileStepValue,
+  ProfileTopic,
 } from "../../netlify/functions/_shared/onboarding/profile-interview.ts";
 
 export interface WizardStatus {
@@ -145,7 +146,18 @@ export async function submitOnboardingSection(
   });
 }
 
-export async function uploadDocument(file: File): Promise<{ result: { document: UploadedDocument; chunksTotal: number; chunksIngested: number; chunksFlagged: number } }> {
+export interface DocumentProfilePlanResponse {
+  engine: "ready" | "unavailable";
+  topics: ProfileTopic[];
+  snapshot: ProfileSnapshot;
+  saved: boolean;
+}
+
+export async function uploadDocument(file: File): Promise<{
+  knowledgeSaved?: boolean;
+  result: { document: UploadedDocument; chunksTotal: number; chunksIngested: number; chunksFlagged: number };
+  profilePlan: DocumentProfilePlanResponse;
+}> {
   const form = new FormData();
   form.append("file", file);
   return request("/api/knowledge-onboarding/upload", { method: "POST", body: form });

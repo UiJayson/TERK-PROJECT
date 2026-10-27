@@ -8,6 +8,10 @@
  */
 
 import {
+  planFromExtraction,
+  unavailableDocumentPlan,
+} from "../../netlify/functions/_shared/onboarding/document-profile.ts";
+import {
   applyAnswer,
   completeness,
   emptySnapshot,
@@ -36,6 +40,28 @@ const profileDismissed: Array<{ topic: string; at: string }> = [];
 
 function rememberPreviewProfile(): void {
   localStorage.setItem(PROFILE_PREVIEW_KEY, JSON.stringify(profileSnapshot));
+}
+
+/** Preview only. Production reads the document with the assistant, then grounds it. */
+function previewDocumentRaw(text: string): Record<string, unknown> {
+  const lines = text.split(/\n/).map((line) => line.trim()).filter(Boolean);
+  const prices = lines.flatMap((line) => {
+    const match = /^(.+?)\s+₦?\s*(\d[\d,]*)\s*$/.exec(line);
+    return match ? [{ name: match[1], price: match[2] }] : [];
+  });
+  const phone = text.match(/(?:\+?\d[\d\s-]{8,}\d)/);
+  return {
+    businessName: lines[0] ?? "",
+    description: lines.find((line) => line !== lines[0] && line.length > 12) ?? "",
+    prices,
+    location: (lines.find((line) => /^shop:/i.test(line)) ?? "").replace(/^shop:\s*/i, ""),
+    areasServed: (lines.find((line) => /^areas:/i.test(line)) ?? "").replace(/^areas:\s*/i, ""),
+    deliveryAreas: lines.find((line) => /\bwithin\b/i.test(line)) ?? "",
+    refundPolicy: lines.find((line) => /\b(refund|return)s?\b/i.test(line)) ?? "",
+    handoverWhen: lines.find((line) => /hand over|handover/i.test(line)) ?? "",
+    handoverName: lines.find((line) => /^owner:/i.test(line))?.replace(/^owner:\s*/i, "") ?? "",
+    handoverPhone: phone?.[0] ?? "",
+  };
 }
 
 function profileView(): Json {
@@ -531,7 +557,31 @@ export function installMockApi() {
     }
     if (path === "/api/knowledge-onboarding/contradictions") return json({ chunks: [] });
     if (path === "/api/knowledge-onboarding/upload") {
-      return json({ ok: true, knowledgeSaved: true, result: { document: { id: "doc_mock", filename: "menu.pdf" } } });
+      let text = "";
+      if (init?.body instanceof FormData) {
+        const file = init.body.get("file");
+        if (file instanceof File && (file.type.startsWith("text/") || /\.txt$/i.test(file.name))) {
+          text = await file.text();
+        }
+      }
+      const plan = text.trim()
+        ? planFromExtraction({ text, raw: previewDocumentRaw(text), existing: profileSnapshot })
+        : unavailableDocumentPlan(profileSnapshot);
+      if (plan.engine === "ready") {
+        profileSnapshot = plan.snapshot;
+        rememberPreviewProfile();
+      }
+      return json({
+        ok: true,
+        knowledgeSaved: true,
+        profilePlan: {
+          engine: plan.engine,
+          topics: plan.topics,
+          snapshot: plan.snapshot,
+          saved: plan.engine === "ready",
+        },
+        result: { document: { id: "doc_mock", filename: "menu.pdf" }, chunksTotal: 1, chunksIngested: 1, chunksFlagged: 0 },
+      });
     }
 
     // --- auth ---

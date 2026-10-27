@@ -2569,6 +2569,19 @@
 .profile-card h3 { margin: 0 0 0.25rem; font-size: 0.95rem; }
 .profile-hint, .profile-card p { margin: 0; color: var(--text-secondary); line-height: 1.5; }
 .profile-choice { display: grid; gap: 0.75rem; }
+.profile-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.6rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
 .profile-choice__card {
   display: flex;
   flex-direction: column;
@@ -2585,7 +2598,15 @@
   cursor: pointer;
 }
 .profile-choice__card span { font-size: 1.05rem; font-weight: 650; }
-.profile-choice__card small { color: var(--text-secondary); font-size: 0.9rem; }
+.profile-choice__card small { color: var(--text-secondary); font-size: 0.92rem; line-height: 1.45; }
+.profile-choice__card--primary {
+  border-color: var(--accent);
+  box-shadow: var(--card-shadow), 0 0 0 1px var(--accent);
+}
+.profile-choice__card--secondary {
+  background: transparent;
+  box-shadow: none;
+}
 .profile-choice__card:focus-visible,
 .profile-chip:focus-visible,
 .profile-upload:focus-within {
@@ -2646,7 +2667,7 @@
 .profile-banner__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .profile-banner .btn-pill, .profile-actions .btn-pill, .profile-chip { min-height: 48px; }
 @media (min-width: 720px) {
-  .profile-choice { grid-template-columns: 1fr 1fr; }
+  .profile-choice { grid-template-columns: 1.35fr 0.85fr; align-items: stretch; }
   .profile-pair { grid-template-columns: 1fr 1fr; }
 }
 

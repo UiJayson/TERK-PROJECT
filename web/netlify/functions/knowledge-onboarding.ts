@@ -8,6 +8,13 @@ import {
   withRole,
 } from "./_shared/auth-http.ts";
 import { processDocumentUpload } from "./_shared/onboarding/ingestion/pipeline.ts";
+import { extractDocumentProfile } from "./_shared/onboarding/document-profile-extract.ts";
+import { unavailableDocumentPlan } from "./_shared/onboarding/document-profile.ts";
+import {
+  ProfileMigrationRequired,
+  loadProfileSnapshot,
+  saveProfileSnapshot,
+} from "./_shared/onboarding/profile-store.ts";
 import { createKnowledgeItem } from "./_shared/knowledge-items-store.ts";
 import { sanitizeText } from "./_shared/sanitize.ts";
 import {
@@ -83,9 +90,36 @@ async function handler(req: Request, context: Context) {
           console.error("profile document knowledge item failed:", error);
         }
       }
-      const { text: _extracted, ...publicResult } = result;
-      void _extracted;
-      return jsonResponse({ ok: true, result: publicResult, knowledgeSaved });
+      const { text: extractedText, ...publicResult } = result;
+      let profilePlan = unavailableDocumentPlan();
+      try {
+        const existing = await loadProfileSnapshot(workspaceId);
+        profilePlan = await extractDocumentProfile(extractedText, existing);
+      } catch (error) {
+        console.error("document profile read failed:", error);
+      }
+      let profileSaved = false;
+      if (profilePlan.engine === "ready") {
+        try {
+          await saveProfileSnapshot(workspaceId, profilePlan.snapshot);
+          profileSaved = true;
+        } catch (error) {
+          if (!(error instanceof ProfileMigrationRequired)) {
+            console.error("document profile save failed:", error);
+          }
+        }
+      }
+      return jsonResponse({
+        ok: true,
+        result: publicResult,
+        knowledgeSaved,
+        profilePlan: {
+          engine: profilePlan.engine,
+          topics: profilePlan.topics,
+          snapshot: profilePlan.snapshot,
+          saved: profileSaved,
+        },
+      });
     }
 
     // POST /api/knowledge-onboarding/resolve  { chunkId, action, correctedText? }

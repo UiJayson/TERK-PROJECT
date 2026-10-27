@@ -7,6 +7,7 @@ import {
   resolveContradiction,
   saveProfileStep,
   uploadDocument,
+  type DocumentProfilePlanResponse,
   type ProfileView,
 } from "../../api/onboarding";
 import { usePermissions } from "../../auth/usePermissions";
@@ -18,6 +19,7 @@ import {
   PAYMENT_METHODS,
   PROFILE_TOPICS,
   TONES,
+  completeness,
   isProfileTopic,
   summarySections,
   type PaymentMethodId,
@@ -93,6 +95,8 @@ export function OnboardingPage() {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [approvedName, setApprovedName] = useState("");
+  const [queue, setQueue] = useState<ProfileTopic[] | null>(null);
+  const [documentNote, setDocumentNote] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -102,6 +106,8 @@ export function OnboardingPage() {
         setView(next);
         const step = params.get("step");
         if (step && isProfileTopic(step)) {
+          setQueue(null);
+          setDocumentNote("");
           setMode("chat");
           setIndex(PROFILE_TOPICS.indexOf(step));
         } else if (next.completeness.score > 0 || next.snapshot.approvedAt) {
@@ -125,6 +131,38 @@ export function OnboardingPage() {
     setView((current) => (current ? { ...current, snapshot } : current));
   }
 
+  const topics = queue ?? PROFILE_TOPICS;
+
+  function advance() {
+    if (index >= topics.length - 1) setMode("summary");
+    else setIndex((current) => current + 1);
+  }
+
+  function applyPlan(plan: DocumentProfilePlanResponse) {
+    if (plan.engine === "unavailable") {
+      setQueue(null);
+      setDocumentNote("We couldn't read that document automatically. Answer the questions — nothing was filled in for you.");
+      setIndex(0);
+      setMode("chat");
+      return;
+    }
+    setView((current) => ({
+      snapshot: plan.snapshot,
+      completeness: completeness(plan.snapshot),
+      reminder: current?.reminder ?? null,
+    }));
+    if (plan.topics.length === 0) {
+      setQueue(null);
+      setDocumentNote("Check this against your document, then approve.");
+      setMode("summary");
+      return;
+    }
+    setQueue(plan.topics);
+    setDocumentNote("These answers are filled in from your document. Change anything that looks wrong.");
+    setIndex(0);
+    setMode("chat");
+  }
+
   async function commitStep(value: ProfileStepValue) {
     if (!canManageKnowledge) return;
     setBusy(true);
@@ -132,8 +170,7 @@ export function OnboardingPage() {
     try {
       const next = await saveProfileStep(value);
       setView(next);
-      if (index >= PROFILE_TOPICS.length - 1) setMode("summary");
-      else setIndex((current) => current + 1);
+      advance();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save that answer");
     } finally {
@@ -142,8 +179,7 @@ export function OnboardingPage() {
   }
 
   function skip() {
-    if (index >= PROFILE_TOPICS.length - 1) setMode("summary");
-    else setIndex((current) => current + 1);
+    advance();
   }
 
   async function approve() {
@@ -185,6 +221,8 @@ export function OnboardingPage() {
       {mode === "choose" ? (
         <ChooseScreen
           onQuestions={() => {
+            setQueue(null);
+            setDocumentNote("");
             setIndex(0);
             setMode("chat");
           }}
@@ -198,17 +236,21 @@ export function OnboardingPage() {
           disabled={!canManageKnowledge || busy}
           onBack={() => setMode("choose")}
           onQuestions={() => {
+            setQueue(null);
+            setDocumentNote("");
             setIndex(0);
             setMode("chat");
           }}
-          onDone={() => setMode("summary")}
+          onProcessed={applyPlan}
         />
       ) : null}
 
       {mode === "chat" && view ? (
         <ChatStep
           snapshot={view.snapshot}
+          topics={topics}
           index={index}
+          note={documentNote}
           busy={busy}
           disabled={!canManageKnowledge}
           onBack={() => {
@@ -230,7 +272,10 @@ export function OnboardingPage() {
           onEdit={() => setEditing(true)}
           onChange={updateSnapshot}
           onApprove={() => void approve()}
+          note={documentNote}
           onQuestions={() => {
+            setQueue(null);
+            setDocumentNote("");
             setIndex(0);
             setMode("chat");
           }}
@@ -252,12 +297,13 @@ function ChooseScreen({
 }) {
   return (
     <div className="profile-choice">
-      <button type="button" className="profile-choice__card" onClick={onUpload} disabled={disabled}>
+      <button type="button" className="profile-choice__card profile-choice__card--primary" onClick={onUpload} disabled={disabled}>
+        <span className="profile-badge">Recommended</span>
         <NavIcon name="upload" size={28} />
         <span>Upload your business document</span>
-        <small>PDF, Word, or text</small>
+        <small>Fastest and most accurate — upload your business plan, menu, price list or company profile</small>
       </button>
-      <button type="button" className="profile-choice__card" onClick={onQuestions} disabled={disabled}>
+      <button type="button" className="profile-choice__card profile-choice__card--secondary" onClick={onQuestions} disabled={disabled}>
         <NavIcon name="chat-circle" size={28} />
         <span>Answer a few quick questions</span>
         <small>About 8 taps. Skip any you don't know.</small>
@@ -270,12 +316,12 @@ function UploadScreen({
   disabled,
   onBack,
   onQuestions,
-  onDone,
+  onProcessed,
 }: {
   disabled: boolean;
   onBack: () => void;
   onQuestions: () => void;
-  onDone: () => void;
+  onProcessed: (plan: DocumentProfilePlanResponse) => void;
 }) {
   const [message, setMessage] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -286,12 +332,7 @@ function UploadScreen({
     setMessage("");
     try {
       const result = await uploadDocument(file);
-      const saved = (result as { knowledgeSaved?: boolean }).knowledgeSaved;
-      setMessage(
-        saved
-          ? `${file.name} is saved. The assistant can use it. Add prices in the questions if the document doesn't list them.`
-          : `${file.name} was read. Check it under contradictions if anything looks off.`,
-      );
+      onProcessed(result.profilePlan);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -302,7 +343,7 @@ function UploadScreen({
   return (
     <section className="profile-card">
       <h2>Upload your business document</h2>
-      <p>A price list, menu, or about page. PDF, DOCX, or TXT, up to 8 MB.</p>
+      <p>A business plan, menu, price list, or company profile. PDF, DOCX, or TXT, up to 8 MB.</p>
       <label className="profile-upload">
         <NavIcon name="upload" size={22} />
         <span>{uploading ? "Reading…" : "Choose a file"}</span>
@@ -315,13 +356,10 @@ function UploadScreen({
       </label>
       {message ? <p>{message}</p> : null}
       <div className="profile-actions">
-        <button type="button" className="btn-pill" onClick={onDone} disabled={!message}>
-          See the profile
-        </button>
-        <button type="button" className="btn-pill btn-pill--outline" onClick={onQuestions}>
+        <button type="button" className="btn-pill btn-pill--outline" onClick={onQuestions} disabled={uploading}>
           Answer questions instead
         </button>
-        <button type="button" className="btn-pill btn-pill--ghost" onClick={onBack}>
+        <button type="button" className="btn-pill btn-pill--ghost" onClick={onBack} disabled={uploading}>
           Back
         </button>
       </div>
@@ -331,7 +369,9 @@ function UploadScreen({
 
 function ChatStep({
   snapshot,
+  topics,
   index,
+  note,
   busy,
   disabled,
   onBack,
@@ -339,16 +379,19 @@ function ChatStep({
   onContinue,
 }: {
   snapshot: ProfileSnapshot;
+  topics: readonly ProfileTopic[];
   index: number;
+  note: string;
   busy: boolean;
   disabled: boolean;
   onBack: () => void;
   onSkip: () => void;
   onContinue: (value: ProfileStepValue) => void;
 }) {
-  const topic = PROFILE_TOPICS[index] ?? "business";
+  const topic = topics[index] ?? "business";
   const prompt = PROMPTS[topic];
-  const progress = Math.round(((index + 1) / PROFILE_TOPICS.length) * 100);
+  const total = Math.max(topics.length, 1);
+  const progress = Math.round(((index + 1) / total) * 100);
 
   return (
     <section className="profile-card" aria-labelledby="profile-question">
@@ -357,11 +400,11 @@ function ChatStep({
         role="progressbar"
         aria-valuenow={index + 1}
         aria-valuemin={1}
-        aria-valuemax={PROFILE_TOPICS.length}
-        aria-label={`Question ${index + 1} of ${PROFILE_TOPICS.length}`}
+        aria-valuemax={total}
+        aria-label={`Question ${index + 1} of ${total}`}
       >
         <span>
-          Question {index + 1} of {PROFILE_TOPICS.length}
+          Question {index + 1} of {total}
         </span>
         <div className="profile-progress__track">
           <span style={{ width: `${progress}%` }} />
@@ -369,7 +412,8 @@ function ChatStep({
       </div>
       <h2 id="profile-question">{prompt.title}</h2>
       <p className="profile-hint">{prompt.hint}</p>
-      <StepFields topic={topic} snapshot={snapshot} disabled={disabled || busy} onContinue={onContinue} />
+      {note ? <p className="profile-hint">{note}</p> : null}
+      <StepFields key={topic} topic={topic} snapshot={snapshot} disabled={disabled || busy} onContinue={onContinue} />
       <div className="profile-actions">
         <button type="button" className="btn-pill btn-pill--outline" onClick={onSkip} disabled={busy}>
           Skip
@@ -811,6 +855,7 @@ function SummaryScreen({
   onEdit,
   onChange,
   onApprove,
+  note,
   onQuestions,
   onUpload,
 }: {
@@ -822,6 +867,7 @@ function SummaryScreen({
   onEdit: () => void;
   onChange: (snapshot: ProfileSnapshot) => void;
   onApprove: () => void;
+  note: string;
   onQuestions: () => void;
   onUpload: () => void;
 }) {
@@ -841,6 +887,7 @@ function SummaryScreen({
         ) : null}
       </header>
       {approvedName ? <p className="profile-hint">{approvedName} is saved. The assistant can use it.</p> : null}
+      {!approvedName && note ? <p className="profile-hint">{note}</p> : null}
       <ol className="profile-summary">
         {sections.map((section) => (
           <li key={section.id} className={section.filled ? "is-filled" : ""}>
