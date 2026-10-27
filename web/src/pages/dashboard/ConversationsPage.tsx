@@ -19,6 +19,12 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { PageHeader } from "../../components/ui/PageHeader";
 import type { Conversation } from "../../data/conversations";
 
+const PHONE_CHAT = "(max-width: 900px)";
+
+function phoneChat(): boolean {
+  return window.matchMedia(PHONE_CHAT).matches;
+}
+
 function toConversation(item: RuntimeConversation): Conversation {
   return {
     id: item.id,
@@ -45,6 +51,7 @@ export function ConversationsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [narrow, setNarrow] = useState(phoneChat);
 
   const load = useCallback(async () => {
     setError("");
@@ -55,6 +62,7 @@ export function ConversationsPage() {
       setSelectedId((current) => {
         if (requestedId && mapped.some((item) => item.id === requestedId)) return requestedId;
         if (current && mapped.some((item) => item.id === current)) return current;
+        if (phoneChat()) return null;
         return mapped[0]?.id ?? null;
       });
     } catch (err) {
@@ -71,6 +79,20 @@ export function ConversationsPage() {
   useEffect(() => {
     if (requestedId) setSelectedId(requestedId);
   }, [requestedId]);
+
+  useEffect(() => {
+    const query = window.matchMedia(PHONE_CHAT);
+    const onChange = () => setNarrow(query.matches);
+    onChange();
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!narrow && !selectedId && items.length > 0) {
+      setSelectedId(items[0]?.id ?? null);
+    }
+  }, [narrow, selectedId, items]);
 
   const selected = items.find((conversation) => conversation.id === selectedId) ?? null;
 
@@ -138,8 +160,11 @@ export function ConversationsPage() {
     }
   }
 
+  const threadOpen = narrow && Boolean(selected);
+  const picking = narrow && !selected;
+
   return (
-    <div className="page-stack conv-page">
+    <div className={`page-stack conv-page${threadOpen ? " conv-page--thread" : ""}${picking ? " conv-page--picking" : ""}`}>
       <PageHeader
         title="Chats"
         description="Read a thread and answer as yourself."
@@ -169,6 +194,7 @@ export function ConversationsPage() {
               busy={busy}
               onDraftChange={setDraft}
               onSend={(event) => void handleSend(event)}
+              onBack={narrow ? () => setSelectedId(null) : undefined}
               onPause={canWriteConversations ? () => void handlePause() : undefined}
               onResume={canWriteConversations ? () => void handleResume() : undefined}
               onResolve={canWriteConversations ? () => void handleResolve() : undefined}

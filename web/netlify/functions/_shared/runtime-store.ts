@@ -244,6 +244,7 @@ export async function appendConversationTurn(input: {
   conversation.preview = input.customerMessage.slice(0, 120);
   conversation.updatedAt = now;
   conversation.unread = true;
+  const alreadyWaiting = conversation.conversationStatus === "escalated";
   if (input.conversationStatus) {
     conversation.conversationStatus = input.conversationStatus;
   }
@@ -372,6 +373,20 @@ export async function appendConversationTurn(input: {
   // New turn changes conversations/leads/analytics — drop this instance's
   // cached list payloads so the dashboard sees it on the next poll.
   invalidateWorkspaceCaches(input.workspaceId);
+
+  if (input.skipAgentReply && alreadyWaiting) {
+    void import("./push-send.ts")
+      .then(({ notifyNewMessagePush }) =>
+        notifyNewMessagePush({
+          workspaceId: conversation.workspaceId,
+          customerName: conversation.customer.name,
+          conversationId: conversation.id,
+        }),
+      )
+      .catch((error) => {
+        console.error("message push failed:", error);
+      });
+  }
 
   return conversation;
 }

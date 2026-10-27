@@ -65,6 +65,12 @@ export interface AppConfig {
      * functions reject requests without it in production. Null in dev. */
     internalWebhookSecret: string | null;
   };
+  /** Web Push. Missing any value turns phone alerts off without failing chats. */
+  vapid: {
+    publicKey: string | null;
+    privateKey: string | null;
+    subject: string | null;
+  };
   runtime: {
     nodeEnv: string;
     context: string;
@@ -289,6 +295,11 @@ export function loadConfig(): AppConfig {
     app: {
       siteUrl: resolveSiteUrl(),
       internalWebhookSecret: resolveInternalWebhookSecret(isProduction),
+    },
+    vapid: {
+      publicKey: readEnv("VAPID_PUBLIC_KEY") ?? null,
+      privateKey: readEnv("VAPID_PRIVATE_KEY") ?? null,
+      subject: readEnv("VAPID_SUBJECT") ?? null,
     },
     runtime: {
       nodeEnv,
