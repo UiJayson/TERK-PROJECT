@@ -1,0 +1,48 @@
+/* Legacy TERK pages keep their own tokens inside the Corbel shell. */
+.cb .app-shell.cb-legacy,
+.cb .app-shell.cb-pwa {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  grid-template-columns: none;
+}
+
+.cb .app-shell.cb-legacy {
+  color: var(--text-primary);
+  font-family: "Manrope Variable", system-ui, sans-serif;
+}
+
+.cb .app-shell.cb-legacy .page-stack,
+.cb .app-shell.cb-legacy .conv-page {
+  min-width: 0;
+}
+
+.cb-legacy-note {
+  margin: 0 0 12px;
+  color: var(--cb-muted);
+  font-size: 13px;
+}
+
+.cb-empty {
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--cb-muted);
+}
+
+.cb-empty b {
+  color: var(--cb-text);
+  font-weight: 600;
+}
+
+.cb-soon {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cb button.cb-soon {
+  cursor: not-allowed;
+}

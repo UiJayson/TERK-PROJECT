@@ -1,0 +1,6 @@
+/* Tailwind v4 utilities for Corbel only. Preflight is omitted on purpose so
+   the landing page, auth, and the pages that keep their current look do not
+   pick up a global reset. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./";

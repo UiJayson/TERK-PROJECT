@@ -10,6 +10,10 @@ import "./styles/shell.css";
 import "@fontsource-variable/manrope";
 import "./styles/workspace.css";
 import "./styles/pwa.css";
+import "./corbel/corbel-tailwind.css";
+import "./corbel/corbel.css";
+import "./corbel/corbel-shell.css";
+import "@fontsource-variable/urbanist";
 
 initSentry();
 
