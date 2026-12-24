@@ -12,13 +12,16 @@ import { ProfileReminderBanner } from "../components/profile/ProfileReminder";
 import { loadUsageStatus, type BillingAlert } from "../lib/billing/usage";
 import { Donut, Equaliser, Gauge, Heatmap, KpiTile, MiniBars, MiniRing, MonthChart, Spark } from "./charts";
 import { channelLabel, heatTotal, messageHeat, monthDelta } from "./derive";
-import { Land, Segmented } from "./primitives";
+import { InfoDot, Land, Segmented } from "./primitives";
 import { useCorbelLook } from "./palette";
+import { HomeSkeleton } from "./skeletons";
+import { useCorbelToast } from "./toast";
 
 const num = (n: number) => Math.round(n).toLocaleString("en-US");
 
 export function HomeView() {
   const { theme } = useCorbelLook();
+  const toast = useCorbelToast();
   const navigate = useNavigate();
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
   const [conversations, setConversations] = useState<RuntimeConversation[]>([]);
@@ -122,6 +125,7 @@ export function HomeView() {
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setExported(true);
+    toast("Export downloaded");
     window.setTimeout(() => setExported(false), 1600);
   }
 
@@ -159,7 +163,7 @@ export function HomeView() {
         <ProfileReminderBanner />
       </div>
       {error ? <p className="cb-empty"><b>{error}</b></p> : null}
-      {loading ? <p className="cb-muted">Loading your dashboard…</p> : null}
+      {loading ? <HomeSkeleton /> : null}
       {!loading && summary ? (
         <>
           <motion.div className="flex flex-wrap items-center justify-between gap-2.5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.15 }}>
@@ -202,7 +206,7 @@ export function HomeView() {
 
               <Land i={1} className="cb-ocean col-span-12 flex flex-col p-5 max-sm:p-4 @[700px]:grid @[700px]:grid-cols-2 @[700px]:items-center @[700px]:gap-x-6 @[1100px]:col-span-4 @[1100px]:flex" label="Profile completeness">
                 <header className="mb-3.5 flex min-h-8 items-center @[700px]:col-span-2">
-                  <h2 className="text-[15px] font-semibold">Profile completeness</h2>
+                  <h2 className="flex items-center gap-1.5 text-[15px] font-semibold">Profile completeness <InfoDot text="How much of your business profile is filled in." /></h2>
                 </header>
                 {score === null ? (
                   <div className="cb-empty"><b>No profile score yet</b><span>Finish setup to see how complete the business profile is.</span></div>
@@ -238,25 +242,32 @@ export function HomeView() {
           </div>
 
           <Land i={5} className="cb-pane p-5 max-sm:p-4" label="Your AI team">
-            <h2 className="mb-3 text-[15px] font-semibold">Your AI team</h2>
-            <ul className="m-0 grid list-none gap-2 p-0">
-              <li className="flex items-center justify-between gap-3 rounded-[14px] bg-[var(--cb-well)] px-3 py-3">
-                <span>
-                  <b className="block">TERK Receptionist</b>
-                  <small className="cb-faint">{receptionist?.enabled ? "Active" : receptionist ? "Paused" : "Status unavailable"}</small>
+            <header className="mb-3.5 flex min-h-8 items-center">
+              <h2 className="flex items-center gap-1.5 text-[15px] font-semibold">Your AI team <InfoDot text="Who answers customers in this workspace." /></h2>
+            </header>
+            <ul className="m-0 grid list-none gap-0 p-0">
+              <li className="flex items-center justify-between gap-3 border-b border-[var(--cb-line)] py-3.5 first:pt-0">
+                <span className="grid min-w-0">
+                  <b className="font-semibold">TERK Receptionist</b>
+                  <small className="cb-faint text-[12.5px]">{receptionist?.enabled ? "Active" : receptionist ? "Paused" : "Status unavailable"}</small>
+                </span>
+                <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${receptionist?.enabled ? "bg-[var(--cb-mint)] text-[#14202a]" : "cb-well cb-muted"}`}>
+                  {receptionist?.enabled ? "Active" : receptionist ? "Paused" : "Unknown"}
                 </span>
               </li>
-              <li className="flex items-center justify-between gap-3 rounded-[14px] bg-[var(--cb-well)] px-3 py-3">
-                <span>
-                  <b className="block">TERK Sales</b>
-                  <small className="cb-faint">Coming soon</small>
+              <li className="flex items-center justify-between gap-3 border-b border-[var(--cb-line)] py-3.5">
+                <span className="grid min-w-0">
+                  <b className="font-semibold">TERK Sales</b>
+                  <small className="cb-faint text-[12.5px]">Coming soon</small>
                 </span>
+                <span className="cb-soon rounded-full px-2.5 py-1 text-[11px] font-semibold">Coming soon</span>
               </li>
-              <li className="flex items-center justify-between gap-3 rounded-[14px] bg-[var(--cb-well)] px-3 py-3">
-                <span>
-                  <b className="block">TERK Marketing</b>
-                  <small className="cb-faint">Coming soon</small>
+              <li className="flex items-center justify-between gap-3 py-3.5 last:pb-0">
+                <span className="grid min-w-0">
+                  <b className="font-semibold">TERK Marketing</b>
+                  <small className="cb-faint text-[12.5px]">Coming soon</small>
                 </span>
+                <span className="cb-soon rounded-full px-2.5 py-1 text-[11px] font-semibold">Coming soon</span>
               </li>
             </ul>
           </Land>

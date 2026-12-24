@@ -17,7 +17,9 @@ import { ConversationDetail } from "../components/conversations/ConversationDeta
 import type { Conversation } from "../data/conversations";
 import { Avatar, Count, Segmented, useMedia } from "./primitives";
 import { channelLabel, hueOf, relativeFromIso } from "./derive";
-import { useCorbelLook } from "./palette";
+import { ChatSheet } from "./ChatSheet";
+import { ChatsSkeleton } from "./skeletons";
+import { useCorbelToast } from "./toast";
 
 type ChatTab = "all" | "escalated" | "open" | "resolved";
 
@@ -43,9 +45,15 @@ function statusLabel(status: RuntimeConversation["conversationStatus"]): string 
   return "Open";
 }
 
+function statusColor(status: RuntimeConversation["conversationStatus"]): string {
+  if (status === "escalated") return "var(--cb-coral)";
+  if (status === "resolved") return "var(--cb-up)";
+  return "var(--cb-primary)";
+}
+
 export function ChatsView() {
-  const { theme } = useCorbelLook();
   const { canWriteConversations } = usePermissions();
+  const toast = useCorbelToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedId = searchParams.get("conversation") ?? searchParams.get("id");
   const [items, setItems] = useState<RuntimeConversation[]>([]);
@@ -109,6 +117,7 @@ export function ChatsView() {
   function openChat(id: string) {
     setSelectedId(id);
     setSearchParams({ conversation: id });
+    if (phone) window.scrollTo({ top: 0 });
   }
 
   function closeChat() {
@@ -128,14 +137,17 @@ export function ChatsView() {
       setDraft("");
       notifyWaitingChatsChanged();
       await load();
+      toast("Reply sent");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not send reply");
+      const messageText = err instanceof Error ? err.message : "Could not send reply";
+      setError(messageText);
+      toast(messageText);
     } finally {
       setBusy(false);
     }
   }
 
-  async function run(action: () => Promise<void>, fallback: string) {
+  async function run(action: () => Promise<void>, fallback: string, done: string) {
     if (!selected || !canWriteConversations) return;
     setBusy(true);
     setError("");
@@ -143,8 +155,11 @@ export function ChatsView() {
       await action();
       notifyWaitingChatsChanged();
       await load();
+      toast(done);
     } catch (err) {
-      setError(err instanceof Error ? err.message : fallback);
+      const messageText = err instanceof Error ? err.message : fallback;
+      setError(messageText);
+      toast(messageText);
     } finally {
       setBusy(false);
     }
@@ -166,16 +181,16 @@ export function ChatsView() {
       onDraftChange={setDraft}
       onSend={(event) => void handleSend(event)}
       onBack={phone ? closeChat : undefined}
-      onPause={canWriteConversations && selected ? () => void run(() => pauseAssistant(selected.id), "Could not take over this chat") : undefined}
-      onResume={canWriteConversations && selected ? () => void run(() => resumeAssistant(selected.id), "Could not turn the assistant back on") : undefined}
-      onResolve={canWriteConversations && selected ? () => void run(() => resolveConversation(selected.id), "Could not resolve conversation") : undefined}
+      onPause={canWriteConversations && selected ? () => void run(() => pauseAssistant(selected.id), "Could not take over this chat", "You are replying") : undefined}
+      onResume={canWriteConversations && selected ? () => void run(() => resumeAssistant(selected.id), "Could not turn the assistant back on", "Assistant is replying") : undefined}
+      onResolve={canWriteConversations && selected ? () => void run(() => resolveConversation(selected.id), "Could not resolve conversation", "Chat resolved") : undefined}
     />
   );
 
   if (phone && selected) {
     return (
-      <div className="app-shell cb-legacy" data-theme={theme}>
-        {error ? <p className="auth-form__error">{error}</p> : null}
+      <div className="cb-chat cb-pane flex h-[calc(100dvh-168px-env(safe-area-inset-bottom))] flex-col overflow-hidden">
+        {error ? <p className="px-4 pt-3 text-[13px] text-[var(--cb-down)]">{error}</p> : null}
         {detail}
       </div>
     );
@@ -184,7 +199,7 @@ export function ChatsView() {
   return (
     <div className="flex flex-col gap-4">
       {error ? <p className="text-[13px] text-[var(--cb-down)]">{error}</p> : null}
-      {loading ? <p className="cb-muted">Loading chats…</p> : null}
+      {loading ? <ChatsSkeleton /> : null}
       {!loading && items.length === 0 ? (
         <div className="cb-empty">
           <b>No chats yet</b>
@@ -295,7 +310,12 @@ export function ChatsView() {
                       <td className="cb-muted whitespace-nowrap px-3.5 py-1.5 max-lg:hidden">{channelLabel(item.channel)}</td>
                       <td className="whitespace-nowrap px-3.5 py-1.5 text-right max-md:hidden">{item.messages.length}</td>
                       <td className="cb-muted whitespace-nowrap px-3.5 py-1.5 max-lg:hidden">{item.agentUsed === "sales" ? "TERK Sales" : item.agentUsed === "marketing" ? "TERK Marketing" : "TERK Receptionist"}</td>
-                      <td className="whitespace-nowrap py-1.5 pl-3.5 pr-5">{statusLabel(item.conversationStatus)}</td>
+                      <td className="whitespace-nowrap py-1.5 pl-3.5 pr-5">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2 w-2 rounded-full" style={{ background: statusColor(item.conversationStatus) }} aria-hidden="true" />
+                          {statusLabel(item.conversationStatus)}
+                        </span>
+                      </td>
                     </motion.tr>
                   ))}
                 </tbody>
@@ -311,16 +331,23 @@ export function ChatsView() {
         </>
       ) : null}
 
-      {!phone && selected ? (
-        <div className="fixed inset-0 z-[70]">
-          <button type="button" className="absolute inset-0 bg-[rgba(14,24,32,.28)]" aria-label="Close chat" onClick={closeChat} />
-          <div role="dialog" aria-modal="true" aria-label={selected.customer.name} className="cb-float absolute bottom-3 right-3 top-3 flex w-[min(460px,calc(100vw-24px))] flex-col overflow-hidden rounded-[28px]">
-            <div className="app-shell cb-legacy min-h-0 flex-1 overflow-hidden" data-theme={theme}>
-              {detail}
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <ChatSheet
+        open={!phone && Boolean(selected)}
+        onClose={closeChat}
+        title={selected?.customer.name ?? "Chat"}
+        meta={selected ? (
+          <>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full" style={{ background: statusColor(selected.conversationStatus) }} aria-hidden="true" />
+              {statusLabel(selected.conversationStatus)}
+            </span>
+            <span>{channelLabel(selected.channel)}</span>
+            <span>Last active {relativeFromIso(selected.updatedAt)}</span>
+          </>
+        ) : null}
+      >
+        {detail}
+      </ChatSheet>
     </div>
   );
 }

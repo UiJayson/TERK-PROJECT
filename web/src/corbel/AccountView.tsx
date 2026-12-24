@@ -1,168 +1,232 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { useAuth } from "../auth/AuthContext";
 import { usePermissions } from "../auth/usePermissions";
 import type { AuthSession } from "../auth/types";
 import { fetchNotificationPreferences, type NotificationPreferences } from "../api/notifications";
 import { PhoneAlerts } from "../pwa/PhoneAlerts";
-import { useCorbelLook, type CorbelPalette } from "./palette";
+import { Avatar, Segmented } from "./primitives";
+import { hueOf } from "./derive";
+import { useCorbelLook } from "./palette";
+import { useCorbelToast } from "./toast";
+import { CALM, Field, INPUT, PalettePicker, Row, SetCard, Switch } from "./settings-ui";
 
-const PALETTES: { id: CorbelPalette; label: string; sw: string[] }[] = [
-  { id: "mono", label: "Mono", sw: ["#121212", "#ffffff", "#e2e2de", "#a6a6a1"] },
-  { id: "pastel", label: "Pastel", sw: ["#a9d2f1", "#a7e1ca", "#f1e08f", "#f6b4a3"] },
-  { id: "ocean", label: "Ocean", sw: ["#173f5f", "#9fcbef", "#9fdce0", "#8fc6d6"] },
-  { id: "sage", label: "Sage", sw: ["#234a3a", "#bfe0c4", "#ece2a8", "#e9c9a7"] },
+type SetTab = "profile" | "appearance" | "workspace" | "notifications";
+
+const SET_TABS: { id: SetTab; label: string }[] = [
+  { id: "profile", label: "Profile" },
+  { id: "appearance", label: "Appearance" },
+  { id: "workspace", label: "Workspace" },
+  { id: "notifications", label: "Notifications" },
 ];
+
+interface Draft {
+  name: string;
+  workspaceName: string;
+  prefs: NotificationPreferences;
+}
+
+const EMPTY_PREFS: NotificationPreferences = {
+  emailEnabled: true,
+  whatsappEnabled: true,
+  adminEmail: null,
+  adminWhatsApp: null,
+};
 
 export function AccountView() {
   const { theme, palette, setTheme: onTheme, setPalette: onPalette } = useCorbelLook();
   const { user, workspace, refresh } = useAuth();
-  const { canManageSettings, isStaff } = usePermissions();
-  const [name, setName] = useState(user?.name ?? "");
-  const [workspaceName, setWorkspaceName] = useState(workspace?.name ?? "");
-  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPreferences>({
-    emailEnabled: true,
-    whatsappEnabled: true,
-    adminEmail: null,
-    adminWhatsApp: null,
+  const { canManageSettings, isStaff, role } = usePermissions();
+  const toast = useCorbelToast();
+  const [tab, setTab] = useState<SetTab>("profile");
+  const [saved, setSaved] = useState<Draft>({
+    name: user?.name ?? "",
+    workspaceName: workspace?.name ?? "",
+    prefs: EMPTY_PREFS,
   });
+  const [draft, setDraft] = useState<Draft>(saved);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   useEffect(() => {
-    setName(user?.name ?? "");
-    setWorkspaceName(workspace?.name ?? "");
+    const next = { name: user?.name ?? "", workspaceName: workspace?.name ?? "" };
+    setSaved((current) => ({ ...current, ...next }));
+    setDraft((current) => ({ ...current, ...next }));
   }, [user?.name, workspace?.name]);
 
   useEffect(() => {
     void fetchNotificationPreferences()
-      .then(setNotificationPrefs)
+      .then((prefs) => {
+        setSaved((current) => ({ ...current, prefs }));
+        setDraft((current) => ({ ...current, prefs }));
+      })
       .catch(() => undefined);
   }, []);
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
+  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
+
+  async function save() {
+    if (!canManageSettings || busy) return;
     setBusy(true);
     setError("");
-    setSuccess("");
     try {
       const response = await fetch("/api/settings", {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, workspaceName, notificationPreferences: notificationPrefs }),
+        body: JSON.stringify({
+          name: draft.name,
+          workspaceName: draft.workspaceName,
+          notificationPreferences: draft.prefs,
+        }),
       });
       const data = (await response.json()) as AuthSession & { error?: string; notificationPreferences?: NotificationPreferences };
       if (!response.ok) throw new Error(data.error ?? "Could not save settings");
-      if (data.notificationPreferences) setNotificationPrefs(data.notificationPreferences);
+      const prefs = data.notificationPreferences ?? draft.prefs;
+      const next = { name: draft.name, workspaceName: draft.workspaceName, prefs };
+      setSaved(next);
+      setDraft(next);
       await refresh();
-      setSuccess("Settings saved.");
+      toast("Settings saved");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save settings");
+      const message = err instanceof Error ? err.message : "Could not save settings";
+      setError(message);
+      toast(message);
     } finally {
       setBusy(false);
     }
   }
 
+  function discard() {
+    setDraft(saved);
+    setError("");
+    toast("Changes discarded");
+  }
+
+  const roleLabel = role === "owner" ? "Owner" : role === "admin" ? "Admin" : "Staff";
+
   return (
-    <form className="grid gap-4" onSubmit={(event) => void handleSubmit(event)}>
+    <div className="grid gap-4 pb-2">
       {isStaff ? <p className="cb-muted text-[13px]">Staff accounts have read-only access to settings.</p> : null}
       {error ? <p className="text-[13px] text-[var(--cb-down)]">{error}</p> : null}
-      {success ? <p className="text-[13px] text-[var(--cb-up)]">{success}</p> : null}
 
-      <section className="cb-pane grid gap-[18px] p-4 sm:px-[22px] sm:py-5" aria-label="Profile">
-        <header>
-          <h2 className="text-[17px] font-semibold">Profile</h2>
-          <p className="cb-faint mt-0.5 text-[13px]">Your name and the email you sign in with.</p>
-        </header>
-        <label className="grid gap-1.5">
-          <span className="cb-muted text-[12.5px] font-semibold">Your name</span>
-          <input className="cb-input" value={name} onChange={(event) => setName(event.target.value)} required disabled={!canManageSettings} readOnly={!canManageSettings} />
-        </label>
-        <label className="grid gap-1.5">
-          <span className="cb-muted text-[12.5px] font-semibold">Email</span>
-          <input className="cb-input" value={user?.email ?? ""} disabled readOnly />
-        </label>
-      </section>
+      <div className="cb-noscroll -mx-1 overflow-x-auto px-1 py-0.5">
+        <Segmented<SetTab> items={SET_TABS} value={tab} onChange={setTab} label="Settings sections" tabs />
+      </div>
 
-      <section className="cb-pane grid gap-[18px] p-4 sm:px-[22px] sm:py-5" aria-label="Appearance">
-        <header>
-          <h2 className="text-[17px] font-semibold">Appearance</h2>
-          <p className="cb-faint mt-0.5 text-[13px]">Theme and colour apply straight away.</p>
-        </header>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={`cb-btn ${theme === "light" ? "cb-btn-ink" : ""}`} onClick={() => onTheme("light")}>Light</button>
-          <button type="button" className={`cb-btn ${theme === "dark" ? "cb-btn-ink" : ""}`} onClick={() => onTheme("dark")}>Dark</button>
-        </div>
-        <div role="radiogroup" aria-label="Colour palette" className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
-          {PALETTES.map((option) => {
-            const on = option.id === palette;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => onPalette(option.id)}
-                className={`relative flex items-center gap-2.5 rounded-[14px] p-2 pr-3.5 text-[13px] font-semibold ${on ? "bg-[var(--cb-glass-3)] shadow-[inset_0_0_0_1.5px_var(--cb-text)]" : "bg-[var(--cb-glass-2)] shadow-[inset_0_0_0_1px_var(--cb-line-2)]"}`}
-              >
-                <span aria-hidden="true" className="grid h-8 w-8 flex-none grid-cols-2 overflow-hidden rounded-[10px]">
-                  {option.sw.map((color) => <i key={color} style={{ background: color }} />)}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={tab}
+          role="tabpanel"
+          aria-label={SET_TABS.find((item) => item.id === tab)?.label}
+          className="grid gap-4"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6, transition: { duration: 0.18 } }}
+          transition={{ duration: 0.45, ease: CALM }}
+        >
+          {tab === "profile" ? (
+            <SetCard i={0} title="Your profile" sub="How you appear in the workspace.">
+              <div className="flex items-center gap-3.5">
+                <Avatar name={draft.name || "You"} hue={hueOf(draft.name || "You")} size={56} />
+                <span className="grid min-w-0">
+                  <b className="truncate text-[16px] font-semibold">{draft.name || " "}</b>
+                  <small className="cb-faint text-[12.5px]">{roleLabel} · {saved.workspaceName || "TERK"}</small>
                 </span>
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
-      </section>
+              </div>
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <Field label="Full name">
+                  <input className={INPUT} value={draft.name} maxLength={60} autoComplete="name" disabled={!canManageSettings} readOnly={!canManageSettings} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} />
+                </Field>
+                <Field label="Email" hint="This is the email you sign in with.">
+                  <input className={`${INPUT} cb-muted`} value={user?.email ?? ""} readOnly aria-readonly="true" />
+                </Field>
+                <Field label="Role" hint="Only another owner can change this.">
+                  <input className={`${INPUT} cb-muted`} value={roleLabel} readOnly aria-readonly="true" />
+                </Field>
+              </div>
+            </SetCard>
+          ) : null}
 
-      <section className="cb-pane grid gap-[18px] p-4 sm:px-[22px] sm:py-5" aria-label="Workspace">
-        <header>
-          <h2 className="text-[17px] font-semibold">Workspace</h2>
-          <p className="cb-faint mt-0.5 text-[13px]">The business name shown in the app. Business facts live in Setup.</p>
-        </header>
-        <label className="grid gap-1.5">
-          <span className="cb-muted text-[12.5px] font-semibold">Company / workspace name</span>
-          <input className="cb-input" value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} required disabled={!canManageSettings} readOnly={!canManageSettings} />
-        </label>
-        <label className="grid gap-1.5">
-          <span className="cb-muted text-[12.5px] font-semibold">Workspace ID</span>
-          <input className="cb-input" value={workspace?.id ?? ""} disabled readOnly />
-        </label>
-      </section>
+          {tab === "appearance" ? (
+            <SetCard i={0} title="Appearance" sub="Applies straight away, on this device.">
+              <Row title="Theme" desc="Dark is easier on the eyes in the evening.">
+                <Segmented<"light" | "dark">
+                  items={[{ id: "light", label: "Light" }, { id: "dark", label: "Dark" }]}
+                  value={theme}
+                  label="Theme"
+                  onChange={(next) => onTheme(next)}
+                />
+              </Row>
+              <div className="border-t border-[var(--cb-line)] pt-4">
+                <Row id="cb-set-pal" title="Colour" desc="Black and white by default. Status colours keep their meaning in every palette.">
+                  <PalettePicker value={palette} onChange={onPalette} />
+                </Row>
+              </div>
+            </SetCard>
+          ) : null}
 
-      <section className="cb-pane grid gap-[18px] p-4 sm:px-[22px] sm:py-5" aria-label="Notifications">
-        <header>
-          <h2 className="text-[17px] font-semibold">Notifications</h2>
-          <p className="cb-faint mt-0.5 text-[13px]">Email and WhatsApp alerts when a chat needs you.</p>
-        </header>
-        <label className="flex items-center justify-between gap-3">
-          <span className="font-semibold">Email alerts</span>
-          <input type="checkbox" checked={notificationPrefs.emailEnabled} disabled={!canManageSettings} onChange={(event) => setNotificationPrefs((prefs) => ({ ...prefs, emailEnabled: event.target.checked }))} />
-        </label>
-        <label className="flex items-center justify-between gap-3">
-          <span className="font-semibold">WhatsApp admin alerts</span>
-          <input type="checkbox" checked={notificationPrefs.whatsappEnabled} disabled={!canManageSettings} onChange={(event) => setNotificationPrefs((prefs) => ({ ...prefs, whatsappEnabled: event.target.checked }))} />
-        </label>
-        <label className="grid gap-1.5">
-          <span className="cb-muted text-[12.5px] font-semibold">Admin notification email</span>
-          <input className="cb-input" type="email" value={notificationPrefs.adminEmail ?? ""} disabled={!canManageSettings} onChange={(event) => setNotificationPrefs((prefs) => ({ ...prefs, adminEmail: event.target.value.trim() || null }))} />
-        </label>
-        <label className="grid gap-1.5">
-          <span className="cb-muted text-[12.5px] font-semibold">Admin WhatsApp number</span>
-          <input className="cb-input" type="tel" value={notificationPrefs.adminWhatsApp ?? ""} disabled={!canManageSettings} onChange={(event) => setNotificationPrefs((prefs) => ({ ...prefs, adminWhatsApp: event.target.value.trim() || null }))} />
-        </label>
-      </section>
+          {tab === "workspace" ? (
+            <SetCard i={0} title="Workspace" sub="The business name shown in the app. Business facts live in Setup.">
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <Field label="Company / workspace name" wide>
+                  <input className={INPUT} value={draft.workspaceName} disabled={!canManageSettings} readOnly={!canManageSettings} onChange={(event) => setDraft((current) => ({ ...current, workspaceName: event.target.value }))} />
+                </Field>
+                <Field label="Workspace ID" hint="This identifier stays the same.">
+                  <input className={`${INPUT} cb-muted`} value={workspace?.id ?? ""} readOnly aria-readonly="true" />
+                </Field>
+              </div>
+            </SetCard>
+          ) : null}
 
-      {canManageSettings ? (
-        <button type="submit" className="cb-btn cb-btn-ink justify-self-start" disabled={busy}>
-          {busy ? "Saving…" : "Save settings"}
-        </button>
-      ) : null}
+          {tab === "notifications" ? (
+            <SetCard i={0} title="Alerts" sub="Email and WhatsApp alerts when a chat needs you.">
+              <ul className="m-0 grid list-none p-0">
+                <li className="border-b border-[var(--cb-line)] py-3.5 first:pt-0">
+                  <Row title="Email alerts" desc="Send an email when a chat needs a person.">
+                    <Switch on={draft.prefs.emailEnabled} disabled={!canManageSettings} label="Email alerts" onChange={(value) => setDraft((current) => ({ ...current, prefs: { ...current.prefs, emailEnabled: value } }))} />
+                  </Row>
+                </li>
+                <li className="border-b border-[var(--cb-line)] py-3.5 last:border-b-0 last:pb-0">
+                  <Row title="WhatsApp admin alerts" desc="Send a WhatsApp message to the admin number.">
+                    <Switch on={draft.prefs.whatsappEnabled} disabled={!canManageSettings} label="WhatsApp admin alerts" onChange={(value) => setDraft((current) => ({ ...current, prefs: { ...current.prefs, whatsappEnabled: value } }))} />
+                  </Row>
+                </li>
+              </ul>
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <Field label="Admin notification email">
+                  <input className={INPUT} type="email" value={draft.prefs.adminEmail ?? ""} disabled={!canManageSettings} onChange={(event) => setDraft((current) => ({ ...current, prefs: { ...current.prefs, adminEmail: event.target.value.trim() || null } }))} />
+                </Field>
+                <Field label="Admin WhatsApp number">
+                  <input className={INPUT} type="tel" value={draft.prefs.adminWhatsApp ?? ""} disabled={!canManageSettings} onChange={(event) => setDraft((current) => ({ ...current, prefs: { ...current.prefs, adminWhatsApp: event.target.value.trim() || null } }))} />
+                </Field>
+              </div>
+            </SetCard>
+          ) : null}
+        </motion.div>
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {dirty && canManageSettings ? (
+          <motion.div
+            role="region"
+            aria-label="Unsaved changes"
+            className="cb-float sticky bottom-[96px] z-20 flex items-center gap-2 rounded-full p-1.5 pl-4 lg:bottom-3"
+            initial={{ opacity: 0, y: 40 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 30, transition: { duration: 0.25 } }}
+            transition={{ duration: 0.5, ease: CALM }}
+          >
+            <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">You have unsaved changes</span>
+            <button type="button" className="cb-btn cb-btn-ghost cb-btn-sm" onClick={discard} disabled={busy}>Discard</button>
+            <button type="button" className="cb-btn cb-btn-ink cb-btn-sm" onClick={() => void save()} disabled={busy}>{busy ? "Saving…" : "Save"}</button>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       <div className="app-shell cb-legacy" data-theme={theme}>
         <PhoneAlerts />
       </div>
-    </form>
+    </div>
   );
 }

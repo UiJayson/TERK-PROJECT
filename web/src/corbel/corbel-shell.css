@@ -46,3 +46,127 @@
 .cb button.cb-soon {
   cursor: not-allowed;
 }
+
+/* .cb-dock-btn sets display:grid in the components layer, which beats Tailwind's hidden utilities. */
+@media (min-width: 1024px) {
+  .cb .cb-dock-phone {
+    display: none;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .cb .cb-dock-desk {
+    display: none;
+  }
+}
+
+/* Chat thread inside the Corbel sheet and the phone thread. */
+.cb-chat .conv-detail {
+  min-height: 0;
+  height: 100%;
+  color: var(--cb-text);
+  font-family: "Urbanist Variable", Urbanist, system-ui, sans-serif;
+}
+
+.cb-chat .conv-detail__header {
+  border-bottom-color: var(--cb-line);
+  padding: 14px 18px;
+}
+
+.cb-chat .conv-detail__name {
+  display: none;
+}
+
+.cb-chat .conv-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--cb-text);
+  font: inherit;
+  font-weight: 600;
+  padding: 0;
+}
+
+.cb-chat .handover__label,
+.cb-chat .conv-hold {
+  color: var(--cb-muted);
+}
+
+.cb-chat .handover__label.is-active {
+  color: var(--cb-text);
+}
+
+.cb-chat .switch {
+  background: var(--cb-line-2);
+}
+
+.cb-chat .switch[aria-checked="true"] {
+  background: var(--cb-pill);
+}
+
+.cb-chat .conv-thread {
+  background: transparent;
+  padding: 16px 18px 18px;
+}
+
+.cb-chat .conv-message {
+  background: var(--cb-well);
+  border-color: var(--cb-line);
+  color: var(--cb-text);
+  border-radius: 16px;
+}
+
+.cb-chat .conv-message--staff {
+  background: var(--cb-pill);
+  border-color: var(--cb-pill);
+  color: var(--cb-on-pill);
+}
+
+.cb-chat .conv-message--system {
+  background: var(--cb-glass-2);
+  border-color: var(--cb-line);
+  color: var(--cb-muted);
+}
+
+.cb-chat .conv-reply {
+  border-top-color: var(--cb-line);
+  background: transparent;
+  padding: 12px 18px max(14px, env(safe-area-inset-bottom));
+}
+
+.cb-chat .conv-reply textarea {
+  border: 0;
+  border-radius: 14px;
+  background: var(--cb-surface, var(--cb-glass-2));
+  color: var(--cb-text);
+  box-shadow: inset 0 0 0 1px var(--cb-line-2);
+  font: inherit;
+  min-height: 72px;
+}
+
+.cb-chat .btn-pill {
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cb-pill);
+  color: var(--cb-on-pill);
+  font: inherit;
+  font-weight: 600;
+  padding: 0 16px;
+}
+
+.cb-chat .btn-pill--ghost {
+  background: var(--cb-glass-2);
+  color: var(--cb-text);
+  box-shadow: inset 0 0 0 1px var(--cb-line);
+}
+
+@media (max-width: 900px) {
+  .cb-chat .conv-detail__name {
+    display: block;
+    font-size: 18px;
+    font-weight: 700;
+  }
+}
