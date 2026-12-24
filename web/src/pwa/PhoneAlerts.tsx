@@ -83,28 +83,32 @@ export function PhoneAlerts() {
   const iosNeedsInstall = ios && !installedApp();
 
   return (
-    <section className="phone-alerts card">
-      <h2>Phone alerts</h2>
-      <p className="settings-form__hint">
-        Get a notification when a chat needs you, or when a customer writes while you are replying.
-      </p>
+    <section className="cb-pane grid gap-[18px] p-4 sm:px-[22px] sm:py-5" aria-label="Phone alerts">
+      <header className="min-w-0">
+        <h2 className="text-[17px] font-semibold tracking-[-0.01em]">Phone alerts</h2>
+        <p className="cb-faint mt-0.5 text-[13px]">
+          Get a notification when a chat needs you, or when a customer writes while you are replying.
+        </p>
+      </header>
       {iosNeedsInstall ? (
-        <p className="settings-form__hint">
+        <p className="cb-muted text-[13px]">
           On iPhone, alerts arrive only after you add TERK to your Home Screen and open it from the icon.
         </p>
       ) : null}
       {config && !config.configured ? (
-        <p className="settings-form__hint">Phone alerts are not turned on for this workspace yet.</p>
+        <p className="cb-muted text-[13px]">Phone alerts are not turned on for this workspace yet.</p>
       ) : null}
-      <button
-        type="button"
-        className="btn-pill"
-        disabled={busy || !config?.configured || iosNeedsInstall}
-        onClick={() => void subscribe()}
-      >
-        {busy ? "Turning on…" : "Turn on phone alerts"}
-      </button>
-      {status ? <p className="settings-form__hint">{status}</p> : null}
+      <div>
+        <button
+          type="button"
+          className="cb-btn cb-btn-ink"
+          disabled={busy || !config?.configured || iosNeedsInstall}
+          onClick={() => void subscribe()}
+        >
+          {busy ? "Turning on…" : "Turn on phone alerts"}
+        </button>
+      </div>
+      {status ? <p className="cb-muted text-[13px]">{status}</p> : null}
     </section>
   );
 }

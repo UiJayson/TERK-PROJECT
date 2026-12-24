@@ -13,14 +13,12 @@ import { loadUsageStatus, type BillingAlert } from "../lib/billing/usage";
 import { Donut, Equaliser, Gauge, Heatmap, KpiTile, MiniBars, MiniRing, MonthChart, Spark } from "./charts";
 import { channelLabel, heatTotal, messageHeat, monthDelta } from "./derive";
 import { InfoDot, Land, Segmented } from "./primitives";
-import { useCorbelLook } from "./palette";
 import { HomeSkeleton } from "./skeletons";
 import { useCorbelToast } from "./toast";
 
 const num = (n: number) => Math.round(n).toLocaleString("en-US");
 
 export function HomeView() {
-  const { theme } = useCorbelLook();
   const toast = useCorbelToast();
   const navigate = useNavigate();
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
@@ -158,10 +156,8 @@ export function HomeView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className={`app-shell cb-legacy`} data-theme={theme}>
-        <BillingAlerts alerts={alerts} onManagePayment={() => void openBillingPortal().catch(() => undefined)} />
-        <ProfileReminderBanner />
-      </div>
+      <BillingAlerts alerts={alerts} onManagePayment={() => void openBillingPortal().catch(() => undefined)} />
+      <ProfileReminderBanner />
       {error ? <p className="cb-empty"><b>{error}</b></p> : null}
       {loading ? <HomeSkeleton /> : null}
       {!loading && summary ? (

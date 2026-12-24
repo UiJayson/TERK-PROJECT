@@ -224,9 +224,7 @@ export function AccountView() {
         ) : null}
       </AnimatePresence>
 
-      <div className="app-shell cb-legacy" data-theme={theme}>
-        <PhoneAlerts />
-      </div>
+      <PhoneAlerts />
     </div>
   );
 }

@@ -55,15 +55,11 @@ export function ChatSheet({
             exit={{ x: "105%" }}
             transition={{ duration: 0.55, ease: EXPO }}
           >
-            <div className="flex items-start gap-2.5 border-b border-[var(--cb-line)] px-[22px] py-5">
-              <div className="min-w-0">
-                <h2 className="truncate text-[22px] font-bold tracking-[-0.02em]">{title}</h2>
-                {meta ? <div className="cb-faint mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">{meta}</div> : null}
-              </div>
-              <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="cb-muted ml-auto grid h-9 w-9 flex-none place-items-center rounded-full transition-colors hover:bg-[var(--cb-well)] hover:text-[var(--cb-text)]">
-                <X size={18} aria-hidden="true" />
-              </button>
+            <div className="flex items-center gap-2.5 border-b border-[var(--cb-line)] px-[22px] py-5">
+              <h2 className="text-[22px] font-bold tracking-[-0.02em]">{title}</h2>
+              <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="cb-muted ml-auto grid h-9 w-9 place-items-center rounded-full transition-colors hover:bg-[var(--cb-well)] hover:text-[var(--cb-text)]"><X size={18} aria-hidden="true" /></button>
             </div>
+            {meta ? <div className="cb-faint flex flex-wrap items-center gap-x-3 gap-y-1 px-[22px] pt-[18px] text-[12.5px]">{meta}</div> : null}
             <div className="cb-chat flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
           </motion.div>
         </div>

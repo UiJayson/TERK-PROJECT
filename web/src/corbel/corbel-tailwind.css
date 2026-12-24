@@ -2,5 +2,23 @@
    the landing page, auth, and the pages that keep their current look do not
    pick up a global reset. */
 @import "tailwindcss/theme.css" layer(theme);
+/* Preflight stays off. This reset sits in the utilities layer before Tailwind
+   utilities, so component classes can still set padding, borders, and fills.
+   Legacy pages inside .app-shell keep their own controls. */
+@layer utilities {
+  .cb :where(button:not(.app-shell *), input:not(.app-shell *), select:not(.app-shell *), textarea:not(.app-shell *)) {
+    font: inherit;
+    color: inherit;
+  }
+
+  .cb :where(button:not(.app-shell *)) {
+    appearance: none;
+    background-color: transparent;
+    background-image: none;
+    border-width: 0;
+    border-style: solid;
+    padding: 0;
+  }
+}
 @import "tailwindcss/utilities.css" layer(utilities);
 @source "./";

@@ -189,7 +189,7 @@ export function ChatsView() {
 
   if (phone && selected) {
     return (
-      <div className="cb-chat cb-pane flex h-[calc(100dvh-168px-env(safe-area-inset-bottom))] flex-col overflow-hidden">
+      <div className="cb-chat cb-pane flex h-[calc(100dvh-228px-env(safe-area-inset-bottom))] flex-col overflow-hidden">
         {error ? <p className="px-4 pt-3 text-[13px] text-[var(--cb-down)]">{error}</p> : null}
         {detail}
       </div>
