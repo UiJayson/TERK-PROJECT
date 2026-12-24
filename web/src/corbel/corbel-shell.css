@@ -1,0 +1,251 @@
+/* Unlayered TERK focus rings would otherwise override Corbel's layered focus style. */
+.cb :focus-visible {
+  outline: 2px solid var(--cb-text);
+  outline-offset: 2px;
+  border-radius: revert-layer;
+}
+.cb .cb-dock-btn:focus-visible {
+  outline-color: var(--cb-on-dock);
+}
+
+/* The variable Urbanist files are registered as Urbanist so the shell uses Corbel's stack. */
+@font-face {
+  font-family: "Urbanist";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/urbanist/files/urbanist-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+/* Legacy TERK pages keep their own layout inside the Corbel shell.
+   Type follows Corbel: Urbanist, 14px, weight 500. */
+.cb .app-shell.cb-legacy,
+.cb .app-shell.cb-pwa {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  grid-template-columns: none;
+  color: var(--cb-text);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.cb .offline-banner,
+.cb .update-toast,
+.cb .install-card,
+.cb .install-sheet__panel {
+  border: 0;
+  background: var(--cb-float);
+  color: var(--cb-text);
+  backdrop-filter: none;
+  box-shadow: var(--cb-shadow-pop), inset 0 0 0 1px var(--cb-line);
+  font-family: inherit;
+}
+
+.cb .billing-alerts {
+  display: grid;
+  gap: 12px;
+}
+
+.cb .billing-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--cb-glass);
+  box-shadow: inset 0 0 0 1px var(--cb-rim), var(--cb-shadow);
+  color: var(--cb-text);
+}
+
+.cb .billing-alert p {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.cb a.cb-btn {
+  text-decoration: none;
+  color: inherit;
+}
+
+.cb a.cb-btn-ink {
+  color: var(--cb-on-pill);
+}
+
+.cb .billing-alert .agent-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cb-pill);
+  color: var(--cb-on-pill);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.cb .app-shell.cb-legacy .page-stack,
+.cb .app-shell.cb-legacy .conv-page {
+  min-width: 0;
+}
+
+.cb-legacy-note {
+  margin: 0 0 12px;
+  color: var(--cb-muted);
+  font-size: 13px;
+}
+
+.cb-empty {
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--cb-muted);
+}
+
+.cb-empty b {
+  color: var(--cb-text);
+  font-weight: 600;
+}
+
+.cb-soon {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cb button.cb-soon {
+  cursor: not-allowed;
+}
+
+/* .cb-dock-btn sets display:grid in the components layer, which beats Tailwind's hidden utilities. */
+@media (min-width: 1024px) {
+  .cb .cb-dock-phone {
+    display: none;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .cb .cb-dock-desk {
+    display: none;
+  }
+}
+
+/* Chat thread inside the Corbel sheet and the phone thread. */
+.cb-chat .conv-detail {
+  min-height: 0;
+  height: 100%;
+  color: var(--cb-text);
+  font-family: inherit;
+}
+
+.cb-chat .conv-detail__header {
+  border-bottom-color: var(--cb-line);
+  padding: 14px 18px;
+}
+
+.cb-chat .conv-detail__name {
+  display: none;
+}
+
+.cb-chat .conv-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--cb-text);
+  font: inherit;
+  font-weight: 600;
+  padding: 0;
+}
+
+.cb-chat .handover__label,
+.cb-chat .conv-hold {
+  color: var(--cb-muted);
+}
+
+.cb-chat .handover__label.is-active {
+  color: var(--cb-text);
+}
+
+.cb-chat .switch {
+  background: var(--cb-line-2);
+}
+
+.cb-chat .switch[aria-checked="true"] {
+  background: var(--cb-pill);
+}
+
+.cb-chat .conv-thread {
+  background: transparent;
+  padding: 16px 18px 18px;
+}
+
+.cb-chat .conv-message {
+  background: var(--cb-well);
+  border-color: var(--cb-line);
+  color: var(--cb-text);
+  border-radius: 16px;
+}
+
+.cb-chat .conv-message--staff {
+  background: var(--cb-pill);
+  border-color: var(--cb-pill);
+  color: var(--cb-on-pill);
+}
+
+.cb-chat .conv-message--system {
+  background: var(--cb-surface);
+  border-color: var(--cb-line);
+  color: var(--cb-muted);
+}
+
+.cb-chat .conv-reply {
+  border-top-color: var(--cb-line);
+  background: transparent;
+  padding: 12px 18px max(14px, env(safe-area-inset-bottom));
+}
+
+.cb-chat .conv-reply textarea {
+  border: 0;
+  border-radius: 14px;
+  background: var(--cb-surface);
+  color: var(--cb-text);
+  box-shadow: inset 0 0 0 1px var(--cb-line-2);
+  font: inherit;
+  min-height: 72px;
+}
+
+.cb-chat .btn-pill {
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cb-pill);
+  color: var(--cb-on-pill);
+  font: inherit;
+  font-weight: 600;
+  padding: 0 16px;
+}
+
+.cb-chat .btn-pill--ghost {
+  background: var(--cb-glass-2);
+  color: var(--cb-text);
+  box-shadow: inset 0 0 0 1px var(--cb-line-2);
+}
+
+@media (max-width: 900px) {
+  .cb-chat .conv-detail__name {
+    display: block;
+    font-size: 18px;
+    font-weight: 700;
+  }
+}

@@ -35,13 +35,13 @@ export function ProfileReminderBanner() {
   }
 
   return (
-    <section className="profile-banner" role="status">
-      <p>{reminder.message}</p>
-      <div className="profile-banner__actions">
-        <Link to={reminder.href} className="btn-pill">
+    <section className="cb-pane flex flex-wrap items-center justify-between gap-3 p-4 sm:px-[22px] sm:py-5" role="status">
+      <p className="m-0 text-[13.5px]">{reminder.message}</p>
+      <div className="flex flex-wrap gap-2">
+        <Link to={reminder.href} className="cb-btn cb-btn-ink">
           Add it
         </Link>
-        <button type="button" className="btn-pill btn-pill--outline" onClick={() => void dismiss()}>
+        <button type="button" className="cb-btn" onClick={() => void dismiss()}>
           Dismiss
         </button>
       </div>

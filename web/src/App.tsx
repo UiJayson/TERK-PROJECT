@@ -4,6 +4,9 @@ import { AuthProvider } from "./auth/AuthContext";
 import { GuestRoute } from "./auth/GuestRoute";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { AppShell } from "./components/layout/AppShell";
+import { HomeView } from "./corbel/HomeView";
+import { ChatsView } from "./corbel/ChatsView";
+import { AccountView } from "./corbel/AccountView";
 import { HomePage } from "./pages/HomePage";
 import { DataDeletionPage } from "./pages/legal/DataDeletionPage";
 import { PrivacyPage } from "./pages/legal/PrivacyPage";
@@ -21,8 +24,6 @@ const AgentsPage = lazy(() => import("./pages/dashboard/AgentsPage").then((m) =>
 const AnalyticsPage = lazy(() => import("./pages/dashboard/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
 const BillingPage = lazy(() => import("./pages/dashboard/BillingPage").then((m) => ({ default: m.BillingPage })));
 const ChannelsPage = lazy(() => import("./pages/dashboard/ChannelsPage").then((m) => ({ default: m.ChannelsPage })));
-const ConversationsPage = lazy(() => import("./pages/dashboard/ConversationsPage").then((m) => ({ default: m.ConversationsPage })));
-const DashboardHome = lazy(() => import("./pages/dashboard/DashboardHome").then((m) => ({ default: m.DashboardHome })));
 const IntegrationsPage = lazy(() => import("./pages/dashboard/IntegrationsPage").then((m) => ({ default: m.IntegrationsPage })));
 const KnowledgeBasePage = lazy(() => import("./pages/dashboard/KnowledgeBasePage").then((m) => ({ default: m.KnowledgeBasePage })));
 const ModulesPage = lazy(() => import("./pages/dashboard/ModulesPage").then((m) => ({ default: m.ModulesPage })));
@@ -30,7 +31,6 @@ const OnboardingPage = lazy(() => import("./pages/dashboard/OnboardingPage").the
 const ValidationPage = lazy(() => import("./pages/dashboard/ValidationPage").then((m) => ({ default: m.ValidationPage })));
 const DeploymentPage = lazy(() => import("./pages/dashboard/DeploymentPage").then((m) => ({ default: m.DeploymentPage })));
 const LeadsPage = lazy(() => import("./pages/dashboard/LeadsPage").then((m) => ({ default: m.LeadsPage })));
-const SettingsPage = lazy(() => import("./pages/dashboard/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const SetupPage = lazy(() => import("./pages/dashboard/SetupPage").then((m) => ({ default: m.SetupPage })));
 const SystemHealthPage = lazy(() => import("./pages/dashboard/SystemHealthPage").then((m) => ({ default: m.SystemHealthPage })));
 const AdminHealthPage = lazy(() => import("./pages/dashboard/AdminHealthPage").then((m) => ({ default: m.AdminHealthPage })));
@@ -65,9 +65,9 @@ export default function App() {
 
             <Route element={<ProtectedRoute />}>
               <Route path="/app" element={<AppShell />}>
-                <Route index element={<DashboardHome />} />
+                <Route index element={<HomeView />} />
                 <Route path="agents" element={<AgentsPage />} />
-                <Route path="conversations" element={<ConversationsPage />} />
+                <Route path="conversations" element={<ChatsView />} />
                 <Route path="knowledge" element={<KnowledgeBasePage />} />
                 <Route path="leads" element={<LeadsPage />} />
                 <Route path="analytics" element={<AnalyticsPage />} />
@@ -80,7 +80,7 @@ export default function App() {
                 <Route path="billing" element={<BillingPage />} />
                 <Route path="system-health" element={<SystemHealthPage />} />
                 <Route path="admin/health" element={<AdminHealthPage />} />
-                <Route path="settings" element={<SettingsPage />} />
+                <Route path="settings" element={<AccountView />} />
                 <Route path="setup" element={<SetupPage />} />
               </Route>
             </Route>
